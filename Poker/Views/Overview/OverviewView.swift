@@ -3,7 +3,6 @@ import SwiftUI
 struct OverviewView: View {
     let sessions: [PokerSession]
     let onAddTap: () -> Void
-    let onSettingsTap: () -> Void
     let onViewAllHistory: () -> Void
     let onEditSession: (PokerSession) -> Void
 
@@ -47,11 +46,6 @@ struct OverviewView: View {
             }
             .background(PokerTheme.groupedBackground)
             .pokerPageNavigationBar(title: "概览") {
-                Button(action: onSettingsTap) {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel("设置")
-
                 Button {
                     PokerTheme.hapticImpact()
                     onAddTap()

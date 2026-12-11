@@ -35,7 +35,6 @@ struct ContentView: View {
             OverviewView(
                 sessions: sessions,
                 onAddTap: { showAddSession = true },
-                onSettingsTap: { showSettings = true },
                 onViewAllHistory: { selectedTab = .history },
                 onEditSession: { session in editingSession = session }
             )

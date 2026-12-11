@@ -84,15 +84,6 @@ struct AnalyticsView: View {
                     Image(systemName: "gearshape")
                 }
                 .accessibilityLabel("设置")
-
-                Button {
-                    PokerTheme.hapticImpact()
-                    onAddTap()
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                }
-                .accessibilityLabel("新增战绩")
             }
         }
     }
