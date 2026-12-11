@@ -12,8 +12,6 @@ struct HistoryView: View {
 
     @State private var searchText: String = ""
     @State private var outcomeFilter: OutcomeFilter = .all
-    @State private var selectedLocation: String? = nil
-    @State private var selectedBlinds: String? = nil
     @State private var sortOption: HistorySortOption = .dateDescending
     @State private var sessionToDelete: PokerSession? = nil
 
@@ -21,21 +19,9 @@ struct HistoryView: View {
         sessions.map(\.record)
     }
 
-    private var availableLocations: [String] {
-        PokerAnalyticsEngine.suggestedLocations(from: allRecords)
-            .filter { loc in allRecords.contains { ($0.location.isEmpty ? "其他" : $0.location) == loc } }
-    }
-
-    private var availableBlinds: [String] {
-        let unique = Set(allRecords.map(\.blinds).filter { !$0.isEmpty })
-        return Array(unique).sorted()
-    }
-
     private var isFiltering: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || outcomeFilter != .all
-            || selectedLocation != nil
-            || selectedBlinds != nil
     }
 
     private var filteredSessions: [PokerSession] {
@@ -43,16 +29,6 @@ struct HistoryView: View {
         let matched = sessions.filter { session in
             let record = session.record
             guard outcomeFilter.matches(record.outcome) else { return false }
-
-            if let loc = selectedLocation {
-                let normalized = record.location.trimmingCharacters(in: .whitespacesAndNewlines)
-                let effective = normalized.isEmpty ? "其他" : normalized
-                if effective != loc { return false }
-            }
-
-            if let blinds = selectedBlinds, record.blinds != blinds {
-                return false
-            }
 
             if !query.isEmpty {
                 let haystack = "\(record.location) \(record.blinds) \(record.notes) \(PokerFormatters.fullDate(record.date))".lowercased()
@@ -253,56 +229,18 @@ struct HistoryView: View {
     }
 
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(OutcomeFilter.allCases) { filter in
-                    FilterChipView(
-                        title: filter.rawValue,
-                        isSelected: outcomeFilter == filter
-                    ) {
-                        outcomeFilter = filter
-                    }
-                }
-
-                if !availableLocations.isEmpty {
-                    Divider()
-                        .frame(height: 18)
-                        .padding(.horizontal, 2)
-
-                    FilterChipView(
-                        title: "全部地点",
-                        isSelected: selectedLocation == nil
-                    ) {
-                        selectedLocation = nil
-                    }
-
-                    ForEach(availableLocations, id: \.self) { loc in
-                        FilterChipView(
-                            title: loc,
-                            isSelected: selectedLocation == loc
-                        ) {
-                            selectedLocation = (selectedLocation == loc) ? nil : loc
-                        }
-                    }
-                }
-
-                if availableBlinds.count >= 2 {
-                    Divider()
-                        .frame(height: 18)
-                        .padding(.horizontal, 2)
-
-                    ForEach(availableBlinds, id: \.self) { blinds in
-                        FilterChipView(
-                            title: blinds,
-                            isSelected: selectedBlinds == blinds
-                        ) {
-                            selectedBlinds = (selectedBlinds == blinds) ? nil : blinds
-                        }
-                    }
+        HStack(spacing: 8) {
+            ForEach(OutcomeFilter.allCases) { filter in
+                FilterChipView(
+                    title: filter.rawValue,
+                    isSelected: outcomeFilter == filter
+                ) {
+                    outcomeFilter = filter
                 }
             }
-            .padding(.horizontal, 16)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 16)
     }
 
     private var filteredSummaryBanner: some View {
@@ -348,7 +286,5 @@ struct HistoryView: View {
     private func resetFilters() {
         searchText = ""
         outcomeFilter = .all
-        selectedLocation = nil
-        selectedBlinds = nil
     }
 }
