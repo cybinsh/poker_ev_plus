@@ -4,7 +4,7 @@ enum CSVExporter {
     static func generateCSV(from sessions: [SessionRecord]) -> String {
         let series = PokerAnalyticsEngine.cumulativeSeries(for: sessions)
         var lines: [String] = [
-            "日期,月份,盲注,时长(小时),单场盈亏,总买入,结账离桌,地点,备注,本场时薪,累计盈亏,累计时长(小时),累计时薪,胜负"
+            "日期,月份,底分档位,时长(小时),单场净积分,总初始分,总结算分,地点,备注,时均得分,累计净积分,累计时长(小时),累计时均,胜负"
         ]
 
         for point in series {
@@ -36,7 +36,7 @@ enum CSVExporter {
         let csv = generateCSV(from: sessions)
         let dateStamp = PokerFormatters.fullDate(Date())
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Poker战绩导出-\(dateStamp).csv")
+            .appendingPathComponent("EVPlus战绩导出-\(dateStamp).csv")
         try csv.write(to: url, atomically: true, encoding: .utf8)
         return url
     }

@@ -78,9 +78,9 @@ enum PokerFormatters {
 
     static func signedBBPerHour(_ value: Double?) -> String {
         guard let value else { return "—" }
-        if abs(value) < 0.0001 { return "0.0 BB/h" }
+        if abs(value) < 0.0001 { return "0.0 底分/h" }
         let sign = value > 0 ? "+" : "-"
-        return String(format: "%@%.1f BB/h", sign, abs(value))
+        return String(format: "%@%.1f 底分/h", sign, abs(value))
     }
 
     static func ratio(_ value: Double?) -> String {

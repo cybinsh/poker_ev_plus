@@ -22,7 +22,7 @@ struct MonthlyProfitChartCard: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("月度盈亏对比")
+                    Text("月度积分对比")
                         .font(.headline)
                     Spacer()
                     if selectedSummary == nil {
@@ -85,7 +85,7 @@ struct MonthlyProfitChartCard: View {
 
                         BarMark(
                             x: .value("月份", item.monthKey),
-                            y: .value("月度盈亏", item.totalProfit)
+                            y: .value("月度积分", item.totalProfit)
                         )
                         .foregroundStyle(barColor.opacity(isDimmed ? 0.35 : 0.92))
                         .cornerRadius(6)

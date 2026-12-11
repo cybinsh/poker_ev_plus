@@ -7,9 +7,9 @@ enum SessionOutcome: String, CaseIterable, Sendable, Hashable {
 
     var label: String {
         switch self {
-        case .win: return "盈利"
-        case .loss: return "亏损"
-        case .breakeven: return "打平"
+        case .win: return "胜场"
+        case .loss: return "负场"
+        case .breakeven: return "平局"
         }
     }
 }
@@ -22,8 +22,8 @@ enum EntryMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .directNet: return "直接填净盈亏"
-        case .buyInCashOut: return "买入 / 结账"
+        case .directNet: return "直接填净积分"
+        case .buyInCashOut: return "初始分 / 结算分"
         }
     }
 }
@@ -36,15 +36,15 @@ enum ProfitColorScheme: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .redUpGreenDown: return "红盈绿亏（国内习惯）"
-        case .greenUpRedDown: return "绿盈红亏（国际习惯）"
+        case .redUpGreenDown: return "红正绿负（国内习惯）"
+        case .greenUpRedDown: return "绿正红负（国际习惯）"
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .redUpGreenDown: return "红盈绿亏"
-        case .greenUpRedDown: return "绿盈红亏"
+        case .redUpGreenDown: return "红正绿负"
+        case .greenUpRedDown: return "绿正红负"
         }
     }
 }
@@ -68,17 +68,17 @@ enum OverviewChartWindow: String, CaseIterable, Identifiable, Sendable {
 
 enum HistorySortOption: String, CaseIterable, Identifiable, Sendable {
     case dateDescending = "日期最新"
-    case profitDescending = "盈利最高"
-    case profitAscending = "亏损最多"
+    case profitDescending = "得分最高"
+    case profitAscending = "失分最多"
 
     var id: String { rawValue }
 }
 
 enum OutcomeFilter: String, CaseIterable, Identifiable, Sendable {
     case all = "全部"
-    case win = "盈利"
-    case loss = "亏损"
-    case breakeven = "打平"
+    case win = "胜场"
+    case loss = "负场"
+    case breakeven = "平局"
 
     var id: String { rawValue }
 

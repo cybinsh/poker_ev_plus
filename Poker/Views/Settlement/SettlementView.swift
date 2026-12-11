@@ -83,7 +83,7 @@ struct SettlementView: View {
                     Image(systemName: "plus.circle.fill")
                         .font(.title3)
                 }
-                .accessibilityLabel("新建牌局结算")
+                .accessibilityLabel("新建对局结算")
             }
             .navigationDestination(for: UUID.self) { id in
                 if let target = resolveSettlement(id: id) {
@@ -99,8 +99,8 @@ struct SettlementView: View {
                     )
                 } else {
                     EmptyStateView(
-                        title: "该牌局已删除",
-                        subtitle: "请返回历史结算列表查看其他牌局。"
+                        title: "该对局已删除",
+                        subtitle: "请返回历史结算列表查看其他对局。"
                     )
                     .padding(16)
                     .background(PokerTheme.groupedBackground)
@@ -125,7 +125,7 @@ struct SettlementView: View {
                 }
             }
             .alert(
-                "确认删除这盘牌局结算？",
+                "确认删除这场对局结算？",
                 isPresented: Binding(
                     get: { settlementToDelete != nil },
                     set: { if !$0 { settlementToDelete = nil } }
@@ -150,9 +150,9 @@ struct SettlementView: View {
     private var emptyHistoryView: some View {
         ScrollView {
             EmptyStateView(
-                title: "还没有历史牌局结算",
-                subtitle: "新建一盘全员结算，记录每位牌友的买入与带走，自动核对平账；账目不平时一键按比例配平并生成最少转账方案。",
-                buttonTitle: "新建一盘结算",
+                title: "还没有历史对局结算",
+                subtitle: "新建一场全员积分结算，记录每位玩家的初始分与结算分，自动核对总分守恒；有差额时一键按比例配平并生成最简划转方案。",
+                buttonTitle: "新建一场结算",
                 action: {
                     PokerTheme.hapticImpact()
                     showNewTableSheet = true
@@ -172,7 +172,7 @@ struct SettlementView: View {
                 }
             } header: {
                 HStack {
-                    Text("历史牌局结算 · 共 \(settlements.count) 局")
+                    Text("历史对局结算 · 共 \(settlements.count) 局")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -214,7 +214,7 @@ struct SettlementView: View {
                             }
                         }
 
-                        Text("\(summary.playerCount) 人 · 总买入 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                        Text("\(summary.playerCount) 人 · 初始总分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)

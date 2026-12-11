@@ -129,7 +129,7 @@ func runTask2Tests(seed: [SessionRecord]) {
 
     // 7. CSV Exporter
     let csv = CSVExporter.generateCSV(from: winOnly)
-    assertEqual(csv.hasPrefix("\u{FEFF}日期,月份,盲注"), true, "UTF-8 BOM and headers")
+    assertEqual(csv.hasPrefix("\u{FEFF}日期,月份,底分档位"), true, "UTF-8 BOM and headers")
     assertEqual(csv.contains("\"AA, KK \"\"big pot\"\"\""), true, "CSV escaping commas and quotes")
 }
 

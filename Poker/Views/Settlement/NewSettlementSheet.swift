@@ -52,7 +52,7 @@ struct NewSettlementSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("牌局信息") {
+                Section("对局信息") {
                     DatePicker("日期", selection: $date, displayedComponents: .date)
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -79,7 +79,7 @@ struct NewSettlementSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("盲注")
+                            Text("底分档位")
                             Spacer()
                             TextField("2/4", text: $blinds)
                                 .monospacedDigit()
@@ -114,7 +114,7 @@ struct NewSettlementSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("默认 1 手买入")
+                            Text("默认单轮初始分")
                             Spacer()
                             TextField("400", text: $defaultBuyInText)
                                 .font(.system(.body, design: .rounded, weight: .semibold))
@@ -141,16 +141,16 @@ struct NewSettlementSheet: View {
                     }
                     .padding(.vertical, 2)
                 } header: {
-                    Text("快捷加买设置")
+                    Text("快捷加分设置")
                 } footer: {
-                    Text("牌局进行中点击玩家行的「+1手」会自动累加此金额；新入座玩家默认带走 = 买入（初始平账）。")
+                    Text("对局进行中点击玩家行的「+1轮」会自动累加此分值；新加入玩家默认结算分 = 初始分（初始零和对齐）。")
                 }
 
                 if existingSettlement == nil {
                     quickPickPlayersSection
                 }
             }
-            .navigationTitle(existingSettlement == nil ? "新建牌局结算" : "编辑牌局信息")
+            .navigationTitle(existingSettlement == nil ? "新建对局结算" : "编辑对局信息")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -159,7 +159,7 @@ struct NewSettlementSheet: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existingSettlement == nil ? "开桌" : "保存") {
+                    Button(existingSettlement == nil ? "开局" : "保存") {
                         let finalLoc = location.trimmingCharacters(in: .whitespacesAndNewlines)
                         let bl = blinds.trimmingCharacters(in: .whitespacesAndNewlines)
                         let finalBlinds = bl.isEmpty ? preferences.defaultBlinds : bl
@@ -211,8 +211,8 @@ struct NewSettlementSheet: View {
     @ViewBuilder
     private var quickPickPlayersSection: some View {
         if allCandidates.isEmpty {
-            Section("初始入座玩家") {
-                Toggle("自动把「我」加入本桌（默认配平）", isOn: $includeDefaultMeWhenNoHistory)
+            Section("初始参局玩家") {
+                Toggle("自动把「我」加入本局（默认配平）", isOn: $includeDefaultMeWhenNoHistory)
             }
         } else {
             Section {
@@ -250,7 +250,7 @@ struct NewSettlementSheet: View {
 
                 if !otherHistoricalPlayers.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("更多历史牌友")
+                        Text("更多历史好友")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
 
@@ -261,7 +261,7 @@ struct NewSettlementSheet: View {
             } header: {
                 Text("快速带入历史玩家")
             } footer: {
-                Text("选中的玩家开桌后将自动加入，且默认带走 = 买入（\(PokerFormatters.plainCurrency(parsedDefaultBuyIn))），无需重复输入。")
+                Text("选中的玩家开局后将自动加入，且默认结算分 = 初始分（\(PokerFormatters.plainCurrency(parsedDefaultBuyIn))），无需重复输入。")
             }
         }
     }

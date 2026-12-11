@@ -31,7 +31,7 @@ struct OverviewView: View {
                     if sessions.isEmpty {
                         EmptyStateView(
                             title: "还没有战绩记录",
-                            subtitle: "记录你的第一场德州扑克牌局，自动生成资金曲线与胜率统计。",
+                            subtitle: "记录你的第一场桌游对局，自动生成积分走势曲线与胜率统计。",
                             buttonTitle: "记下第一场",
                             action: onAddTap
                         )
@@ -67,7 +67,7 @@ struct OverviewView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
-                Text("累计净盈亏")
+                Text("累计净积分")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
 
@@ -96,7 +96,7 @@ struct OverviewView: View {
 
             HStack(spacing: 0) {
                 heroMiniMetric(
-                    title: "综合时薪",
+                    title: "时均得分",
                     value: PokerFormatters.signedHourly(metrics.hourlyRate),
                     color: PokerTheme.profitColor(
                         for: metrics.hourlyRate,
@@ -119,7 +119,7 @@ struct OverviewView: View {
                     .frame(height: 32)
 
                 heroMiniMetric(
-                    title: "场均盈亏",
+                    title: "场均积分",
                     value: PokerFormatters.signedCurrency(metrics.averageProfitPerSession, forceOneDecimal: true),
                     color: PokerTheme.profitColor(
                         for: metrics.averageProfitPerSession,

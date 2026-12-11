@@ -41,15 +41,15 @@ struct BalancePreviewSheet: View {
         switch proposal.state {
         case .shortage(let amount):
             isShortage = true
-            titleText = "钱少了 \(PokerFormatters.plainCurrency(amount))"
-            detailText = "由以下 \(proposal.allocations.count) 位水上玩家按赢钱比例平摊（最大余数法取整到 1 元），不会修改原始买入与带走记录。"
+            titleText = "积分缺口 \(PokerFormatters.plainCurrency(amount))"
+            detailText = "由以下 \(proposal.allocations.count) 位正分玩家按得分比例平摊（最大余数法取整到 1 分），不会修改原始初始分与结算分记录。"
         case .surplus(let amount):
             isShortage = false
-            titleText = "钱多了 \(PokerFormatters.plainCurrency(amount))"
-            detailText = "按输钱比例分配给以下 \(proposal.allocations.count) 位水下玩家（最大余数法取整到 1 元），不会修改原始买入与带走记录。"
+            titleText = "积分溢出 \(PokerFormatters.plainCurrency(amount))"
+            detailText = "按负分比例分配给以下 \(proposal.allocations.count) 位负分玩家（最大余数法取整到 1 分），不会修改原始初始分与结算分记录。"
         case .balanced:
             isShortage = false
-            titleText = "账目已对齐"
+            titleText = "总分已对齐"
             detailText = ""
         }
 
@@ -141,7 +141,7 @@ struct BalancePreviewSheet: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("平账校验")
+                        Text("零和校验")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Text("原始差额 \(PokerFormatters.signedCurrency(proposal.totalRawNetBefore)) → 配平后总和 \(PokerFormatters.signedCurrency(proposal.totalFinalNetAfter))")
@@ -185,7 +185,7 @@ struct BalancePreviewSheet: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            Button("返回核对账目") {
+            Button("返回核对积分") {
                 dismiss()
             }
             .buttonStyle(.borderedProminent)

@@ -64,7 +64,7 @@ struct CumulativeProfitChartCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("累计盈亏走势")
+                    Text("累计积分走势")
                         .font(.headline)
 
                     if let point = selectedPoint {
@@ -158,7 +158,7 @@ struct CumulativeProfitChartCard: View {
                 AreaMark(
                     x: .value("场次", point.index),
                     yStart: .value("基准", 0),
-                    yEnd: .value("累计盈亏", point.cumulativeProfit)
+                    yEnd: .value("累计积分", point.cumulativeProfit)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(
@@ -171,7 +171,7 @@ struct CumulativeProfitChartCard: View {
 
                 LineMark(
                     x: .value("场次", point.index),
-                    y: .value("累计盈亏", point.cumulativeProfit)
+                    y: .value("累计积分", point.cumulativeProfit)
                 )
                 .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
@@ -180,7 +180,7 @@ struct CumulativeProfitChartCard: View {
                 if points.count == 1 {
                     PointMark(
                         x: .value("场次", point.index),
-                        y: .value("累计盈亏", point.cumulativeProfit)
+                        y: .value("累计积分", point.cumulativeProfit)
                     )
                     .foregroundStyle(lineColor)
                     .symbolSize(50)
@@ -194,7 +194,7 @@ struct CumulativeProfitChartCard: View {
 
                 PointMark(
                     x: .value("选中场次", point.index),
-                    y: .value("累计盈亏", point.cumulativeProfit)
+                    y: .value("累计积分", point.cumulativeProfit)
                 )
                 .foregroundStyle(lineColor)
                 .symbolSize(64)

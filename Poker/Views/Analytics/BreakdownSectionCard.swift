@@ -78,7 +78,7 @@ struct BlindsBreakdownCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("按盲注分析")
+            Text("按底分档位分析")
                 .font(.headline)
 
             VStack(spacing: 0) {
@@ -106,7 +106,7 @@ struct BlindsBreakdownCard: View {
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
 
-                            Text("BB/h：\(PokerFormatters.signedBBPerHour(item.bbPerHour))")
+                            Text("效率：\(PokerFormatters.signedBBPerHour(item.bbPerHour))")
                                 .font(.caption2.weight(.medium))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)

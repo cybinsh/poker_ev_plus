@@ -242,7 +242,7 @@ enum PokerAnalyticsEngine {
                 counts[trimmed, default: 0] += 1
             }
         }
-        let defaults = ["醒醒家", "K.NI家", "阿猫家", "其他"]
+        let defaults = ["桌游馆", "朋友家", "俱乐部", "其他"]
         for loc in defaults where counts[loc] == nil {
             counts[loc] = 0
         }

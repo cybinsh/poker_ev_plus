@@ -22,7 +22,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("盈亏配色", selection: $prefs.profitColorScheme) {
+                    Picker("积分配色", selection: $prefs.profitColorScheme) {
                         ForEach(ProfitColorScheme.allCases) { scheme in
                             Text(scheme.title).tag(scheme)
                         }
@@ -66,13 +66,13 @@ struct SettingsView: View {
                         }
                     }
 
-                    Picker("默认盲注", selection: $prefs.defaultBlinds) {
+                    Picker("默认底分", selection: $prefs.defaultBlinds) {
                         ForEach(blindOptions, id: \.self) { blind in
                             Text(blind).tag(blind)
                         }
                     }
                 } header: {
-                    Text("快速记账默认值")
+                    Text("快速记录默认值")
                 }
 
                 Section {

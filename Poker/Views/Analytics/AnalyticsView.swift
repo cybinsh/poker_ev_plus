@@ -52,7 +52,7 @@ struct AnalyticsView: View {
                     if sessions.isEmpty {
                         EmptyStateView(
                             title: "暂无统计数据",
-                            subtitle: "录入牌局战绩后，这里将展示月度对比、胜率分析、地点与盲注拆解。",
+                            subtitle: "录入桌游战绩后，这里将展示月度对比、胜率分析、地点与底分拆解。",
                             buttonTitle: "新增战绩",
                             action: onAddTap
                         )
@@ -109,9 +109,9 @@ struct AnalyticsView: View {
 
             LazyVGrid(columns: twoColumns, spacing: 12) {
                 MetricCardView(
-                    title: "综合时薪",
+                    title: "时均得分",
                     value: PokerFormatters.signedHourly(metrics.hourlyRate),
-                    subtitle: "净盈亏 \(PokerFormatters.signedCurrency(metrics.totalProfit))",
+                    subtitle: "净积分 \(PokerFormatters.signedCurrency(metrics.totalProfit))",
                     valueColor: PokerTheme.profitColor(
                         for: metrics.hourlyRate,
                         scheme: preferences.profitColorScheme,
@@ -132,9 +132,9 @@ struct AnalyticsView: View {
                 )
 
                 MetricCardView(
-                    title: "场均盈亏",
+                    title: "场均积分",
                     value: PokerFormatters.signedCurrency(metrics.averageProfitPerSession, forceOneDecimal: true),
-                    subtitle: "单场平均净收益",
+                    subtitle: "单场平均净积分",
                     valueColor: PokerTheme.profitColor(
                         for: metrics.averageProfitPerSession,
                         scheme: preferences.profitColorScheme,
@@ -147,14 +147,14 @@ struct AnalyticsView: View {
 
     private var extremesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("盈亏极值与均值")
+            Text("积分极值与均值")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 2)
 
             LazyVGrid(columns: twoColumns, spacing: 12) {
                 MetricCardView(
-                    title: "单场最大盈利",
+                    title: "单场最高得分",
                     value: metrics.maxWin.map { PokerFormatters.signedCurrency($0) } ?? "—",
                     valueColor: metrics.maxWin != nil
                         ? PokerTheme.positiveColor(scheme: preferences.profitColorScheme, colorScheme: colorScheme)
@@ -162,7 +162,7 @@ struct AnalyticsView: View {
                 )
 
                 MetricCardView(
-                    title: "单场最大亏损",
+                    title: "单场最大失分",
                     value: metrics.maxLoss.map { PokerFormatters.signedCurrency($0) } ?? "—",
                     valueColor: metrics.maxLoss != nil
                         ? PokerTheme.negativeColor(scheme: preferences.profitColorScheme, colorScheme: colorScheme)
@@ -170,7 +170,7 @@ struct AnalyticsView: View {
                 )
 
                 MetricCardView(
-                    title: "平均盈利场收益",
+                    title: "胜场场均得分",
                     value: metrics.averageWin.map { PokerFormatters.signedCurrency($0, forceOneDecimal: true) } ?? "—",
                     valueColor: metrics.averageWin != nil
                         ? PokerTheme.positiveColor(scheme: preferences.profitColorScheme, colorScheme: colorScheme)
@@ -178,7 +178,7 @@ struct AnalyticsView: View {
                 )
 
                 MetricCardView(
-                    title: "平均亏损场损失",
+                    title: "负场场均失分",
                     value: metrics.averageLoss.map { PokerFormatters.signedCurrency($0, forceOneDecimal: true) } ?? "—",
                     valueColor: metrics.averageLoss != nil
                         ? PokerTheme.negativeColor(scheme: preferences.profitColorScheme, colorScheme: colorScheme)
@@ -196,7 +196,7 @@ struct AnalyticsView: View {
             switch outcome {
             case .win: return "当前 \(metrics.currentStreakCount) 连胜"
             case .loss: return "当前 \(metrics.currentStreakCount) 连负"
-            case .breakeven: return "上场打平"
+            case .breakeven: return "上场平局"
             }
         }()
 
@@ -208,9 +208,9 @@ struct AnalyticsView: View {
 
             LazyVGrid(columns: threeColumns, spacing: 10) {
                 MetricCardView(
-                    title: "盈亏比",
+                    title: "得失比",
                     value: PokerFormatters.ratio(metrics.profitLossRatio),
-                    subtitle: "均赢 / 均亏"
+                    subtitle: "均得 / 均失"
                 )
 
                 MetricCardView(

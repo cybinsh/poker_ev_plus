@@ -85,7 +85,7 @@ struct HistoryView: View {
                     historyList
                 }
             }
-            .searchable(text: $searchText, prompt: "搜索地点、盲注或备注")
+            .searchable(text: $searchText, prompt: "搜索地点、底分或备注")
             .pokerPageNavigationBar(title: "战绩") {
                 Menu {
                     Picker("排序方式", selection: $sortOption) {
@@ -261,7 +261,7 @@ struct HistoryView: View {
                         ))
                 }
 
-                Text("胜率 \(PokerFormatters.winRate(filteredMetrics.winRate)) · 时薪 \(PokerFormatters.signedHourly(filteredMetrics.hourlyRate))")
+                Text("胜率 \(PokerFormatters.winRate(filteredMetrics.winRate)) · 时均 \(PokerFormatters.signedHourly(filteredMetrics.hourlyRate))")
                     .font(.caption2)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

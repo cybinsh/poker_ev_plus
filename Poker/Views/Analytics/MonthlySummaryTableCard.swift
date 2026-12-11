@@ -64,9 +64,9 @@ struct MonthlySummaryTableCard: View {
                 .frame(width: 48, alignment: .trailing)
             Text("时长")
                 .frame(width: 44, alignment: .trailing)
-            Text("盈亏")
+            Text("积分")
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("时薪")
+            Text("时均")
                 .frame(width: 68, alignment: .trailing)
         }
         .font(.caption2.weight(.semibold))
