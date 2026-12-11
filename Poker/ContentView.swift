@@ -4,12 +4,14 @@ import SwiftData
 private enum AppTab: Hashable {
     case overview
     case history
+    case settlement
     case analytics
 }
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PokerSession.date, order: .reverse) private var sessions: [PokerSession]
+    @Query(sort: \GameSettlement.createdAt, order: .reverse) private var settlements: [GameSettlement]
 
     @State private var selectedTab: AppTab = .overview
     @State private var showAddSession: Bool = false
@@ -52,6 +54,15 @@ struct ContentView: View {
             }
             .tag(AppTab.history)
 
+            SettlementView(
+                sessions: sessions,
+                settlements: settlements
+            )
+            .tabItem {
+                Label("结算", systemImage: "scale.3d")
+            }
+            .tag(AppTab.settlement)
+
             AnalyticsView(
                 sessions: sessions,
                 onAddTap: { showAddSession = true }
@@ -87,5 +98,5 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(AppPreferences())
-        .modelContainer(for: PokerSession.self, inMemory: true)
+        .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self], inMemory: true)
 }

@@ -10,6 +10,6 @@ struct MyApp: App {
             ContentView()
                 .environment(preferences)
         }
-        .modelContainer(for: PokerSession.self)
+        .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self])
     }
 }
