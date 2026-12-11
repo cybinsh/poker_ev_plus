@@ -19,7 +19,7 @@ struct BalancePreviewSheet: View {
                 }
             }
             .background(PokerTheme.groupedBackground)
-            .navigationTitle("按比例配平确认")
+            .navigationTitle("银行差额配平确认")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -41,15 +41,15 @@ struct BalancePreviewSheet: View {
         switch proposal.state {
         case .shortage(let amount):
             isShortage = true
-            titleText = "积分缺口 \(PokerFormatters.plainCurrency(amount))"
-            detailText = "由以下 \(proposal.allocations.count) 位正分玩家按得分比例平摊（最大余数法取整到 1 分），不会修改原始初始分与结算分记录。"
+            titleText = "银行缺口 \(PokerFormatters.plainCurrency(amount))"
+            detailText = "由以下 \(proposal.allocations.count) 位正收益玩家按比例平摊（最大余数法取整到 1 单位），不会修改原始起始与终盘资产记录。"
         case .surplus(let amount):
             isShortage = false
-            titleText = "积分溢出 \(PokerFormatters.plainCurrency(amount))"
-            detailText = "按负分比例分配给以下 \(proposal.allocations.count) 位负分玩家（最大余数法取整到 1 分），不会修改原始初始分与结算分记录。"
+            titleText = "银行盈余 \(PokerFormatters.plainCurrency(amount))"
+            detailText = "按负收益比例分配给以下 \(proposal.allocations.count) 位负收益玩家（最大余数法取整到 1 单位），不会修改原始起始与终盘资产记录。"
         case .balanced:
             isShortage = false
-            titleText = "总分已对齐"
+            titleText = "银行台账已对齐"
             detailText = ""
         }
 
@@ -141,7 +141,7 @@ struct BalancePreviewSheet: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("零和校验")
+                        Text("银行零和校验")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Text("原始差额 \(PokerFormatters.signedCurrency(proposal.totalRawNetBefore)) → 配平后总和 \(PokerFormatters.signedCurrency(proposal.totalFinalNetAfter))")

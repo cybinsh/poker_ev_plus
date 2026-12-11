@@ -30,8 +30,8 @@ struct OverviewView: View {
                 LazyVStack(spacing: 16) {
                     if sessions.isEmpty {
                         EmptyStateView(
-                            title: "还没有战绩记录",
-                            subtitle: "记录你的第一场桌游对局，自动生成积分走势曲线与胜率统计。",
+                            title: "还没有大富翁战绩",
+                            subtitle: "记录你的第一场大富翁桌游对局，自动生成净资产曲线与胜率统计。",
                             buttonTitle: "记下第一场",
                             action: onAddTap
                         )
@@ -45,7 +45,7 @@ struct OverviewView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "概览") {
+            .pokerPageNavigationBar(title: "大富翁 · 概览") {
                 Button {
                     PokerTheme.hapticImpact()
                     onAddTap()
@@ -67,7 +67,7 @@ struct OverviewView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
-                Text("累计净积分")
+                Text("累计净资产")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
 
@@ -96,7 +96,7 @@ struct OverviewView: View {
 
             HStack(spacing: 0) {
                 heroMiniMetric(
-                    title: "时均得分",
+                    title: "时均净值",
                     value: PokerFormatters.signedHourly(metrics.hourlyRate),
                     color: PokerTheme.profitColor(
                         for: metrics.hourlyRate,
@@ -119,7 +119,7 @@ struct OverviewView: View {
                     .frame(height: 32)
 
                 heroMiniMetric(
-                    title: "场均积分",
+                    title: "场均资产",
                     value: PokerFormatters.signedCurrency(metrics.averageProfitPerSession, forceOneDecimal: true),
                     color: PokerTheme.profitColor(
                         for: metrics.averageProfitPerSession,

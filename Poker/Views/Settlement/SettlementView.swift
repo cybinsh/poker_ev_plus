@@ -75,7 +75,7 @@ struct SettlementView: View {
                     historyListView
                 }
             }
-            .pokerPageNavigationBar(title: "结算") {
+            .pokerPageNavigationBar(title: "大富翁 · 结算") {
                 Button {
                     PokerTheme.hapticImpact()
                     showNewTableSheet = true
@@ -83,7 +83,7 @@ struct SettlementView: View {
                     Image(systemName: "plus.circle.fill")
                         .font(.title3)
                 }
-                .accessibilityLabel("新建对局结算")
+                .accessibilityLabel("新建大富翁结算")
             }
             .navigationDestination(for: UUID.self) { id in
                 if let target = resolveSettlement(id: id) {
@@ -125,7 +125,7 @@ struct SettlementView: View {
                 }
             }
             .alert(
-                "确认删除这场对局结算？",
+                "确认删除这场大富翁结算？",
                 isPresented: Binding(
                     get: { settlementToDelete != nil },
                     set: { if !$0 { settlementToDelete = nil } }
@@ -140,7 +140,7 @@ struct SettlementView: View {
                     settlementToDelete = nil
                 }
             } message: { target in
-                Text("\(target.displayTitle) 的结算记录和本地存档文件将被删除，无法撤销。")
+                Text("\(target.displayTitle) 的大富翁结算记录和本地存档文件将被删除，无法撤销。")
             }
         }
     }
@@ -150,9 +150,9 @@ struct SettlementView: View {
     private var emptyHistoryView: some View {
         ScrollView {
             EmptyStateView(
-                title: "还没有历史对局结算",
-                subtitle: "新建一场全员积分结算，记录每位玩家的初始分与结算分，自动核对总分守恒；有差额时一键按比例配平并生成最简划转方案。",
-                buttonTitle: "新建一场结算",
+                title: "还没有大富翁结算记录",
+                subtitle: "新建一场大富翁多人银行结算，记录每位玩家的起始资产与终盘资产，银行盘点不平时一键按比例配平并生成最简划转方案。",
+                buttonTitle: "新建大富翁结算",
                 action: {
                     PokerTheme.hapticImpact()
                     showNewTableSheet = true
@@ -172,7 +172,7 @@ struct SettlementView: View {
                 }
             } header: {
                 HStack {
-                    Text("历史对局结算 · 共 \(settlements.count) 局")
+                    Text("历史大富翁结算 · 共 \(settlements.count) 局")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -214,7 +214,7 @@ struct SettlementView: View {
                             }
                         }
 
-                        Text("\(summary.playerCount) 人 · 初始总分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                        Text("\(summary.playerCount) 人 · 银行发放 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)

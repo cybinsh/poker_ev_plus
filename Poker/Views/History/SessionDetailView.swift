@@ -65,14 +65,14 @@ struct SessionDetailView: View {
             .padding(.vertical, 12)
         }
         .background(PokerTheme.groupedBackground)
-        .navigationTitle("战绩详情")
+        .navigationTitle("大富翁战绩详情")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("战绩详情")
+                Text("大富翁战绩详情")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(.primary)
             }
@@ -128,7 +128,7 @@ struct SessionDetailView: View {
                 if !record.blinds.isEmpty {
                     Text("·")
                         .foregroundStyle(.secondary)
-                    Text("底分 \(record.blinds)")
+                    Text("倍率 \(record.blinds)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -140,7 +140,7 @@ struct SessionDetailView: View {
 
                 HStack(spacing: 0) {
                     VStack(spacing: 4) {
-                        Text("初始总分")
+                        Text("起始资产")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(PokerFormatters.plainCurrency(buyIn))
@@ -154,7 +154,7 @@ struct SessionDetailView: View {
                         .frame(height: 30)
 
                     VStack(spacing: 4) {
-                        Text("终盘结算分")
+                        Text("终盘资产")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(PokerFormatters.plainCurrency(cashOut))
@@ -179,7 +179,7 @@ struct SessionDetailView: View {
             )
 
             MetricCardView(
-                title: "底分 / 小时",
+                title: "倍率 / 小时",
                 value: PokerFormatters.signedBBPerHour(record.bbPerHour),
                 valueColor: record.bbPerHour != nil ? profitColor : .secondary
             )
@@ -190,7 +190,7 @@ struct SessionDetailView: View {
             )
 
             MetricCardView(
-                title: "底分档位",
+                title: "棋盘倍率",
                 value: record.blinds.isEmpty ? "—" : record.blinds
             )
         }
@@ -215,7 +215,7 @@ struct SessionDetailView: View {
 
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("截至本场累计积分")
+                    Text("截至本场累计资产")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(PokerFormatters.signedCurrency(point.cumulativeProfit))
@@ -246,7 +246,7 @@ struct SessionDetailView: View {
 
             let trimmed = record.notes.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty {
-                Text("暂无备注，点击右上角「编辑」可补充关键回合或对局心得。")
+                Text("暂无备注，点击右上角「编辑」可补充关键地段策略或大富翁复盘心得。")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
@@ -274,9 +274,9 @@ struct SessionDetailView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("同桌全员战况")
+                    Text("本局大富翁全员战况")
                         .font(.headline)
-                    Text("\(summary.playerCount) 人局 · 初始总分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                    Text("\(summary.playerCount) 人局 · 银行发放 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -330,7 +330,7 @@ struct SessionDetailView: View {
                                 }
                             }
 
-                            Text("初 \(PokerFormatters.plainCurrency(player.buyIn)) · 结 \(PokerFormatters.plainCurrency(player.cashOut))")
+                            Text("起 \(PokerFormatters.plainCurrency(player.buyIn)) · 终 \(PokerFormatters.plainCurrency(player.cashOut))")
                                 .font(.caption2)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -364,7 +364,7 @@ struct SessionDetailView: View {
             if !transfers.isEmpty {
                 Divider()
 
-                DisclosureGroup("积分划转明细（\(transfers.count) 笔）", isExpanded: $showTransfers) {
+                DisclosureGroup("银行清账明细（\(transfers.count) 笔）", isExpanded: $showTransfers) {
                     VStack(spacing: 0) {
                         ForEach(Array(transfers.enumerated()), id: \.element.id) { index, transfer in
                             HStack(spacing: 8) {

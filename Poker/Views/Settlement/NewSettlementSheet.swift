@@ -52,7 +52,7 @@ struct NewSettlementSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("对局信息") {
+                Section("大富翁对局信息") {
                     DatePicker("日期", selection: $date, displayedComponents: .date)
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -79,7 +79,7 @@ struct NewSettlementSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("底分档位")
+                            Text("棋盘倍率")
                             Spacer()
                             TextField("2/4", text: $blinds)
                                 .monospacedDigit()
@@ -114,7 +114,7 @@ struct NewSettlementSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("默认单轮初始分")
+                            Text("默认单轮起始资产")
                             Spacer()
                             TextField("400", text: $defaultBuyInText)
                                 .font(.system(.body, design: .rounded, weight: .semibold))
@@ -141,16 +141,16 @@ struct NewSettlementSheet: View {
                     }
                     .padding(.vertical, 2)
                 } header: {
-                    Text("快捷加分设置")
+                    Text("银行补给设置")
                 } footer: {
-                    Text("对局进行中点击玩家行的「+1轮」会自动累加此分值；新加入玩家默认结算分 = 初始分（初始零和对齐）。")
+                    Text("大富翁对局中点击玩家行的「+1轮」会自动追加此银行资产；新加入玩家默认终盘资产 = 起始资产（初始零和对齐）。")
                 }
 
                 if existingSettlement == nil {
                     quickPickPlayersSection
                 }
             }
-            .navigationTitle(existingSettlement == nil ? "新建对局结算" : "编辑对局信息")
+            .navigationTitle(existingSettlement == nil ? "新建大富翁对局" : "编辑大富翁对局")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -261,7 +261,7 @@ struct NewSettlementSheet: View {
             } header: {
                 Text("快速带入历史玩家")
             } footer: {
-                Text("选中的玩家开局后将自动加入，且默认结算分 = 初始分（\(PokerFormatters.plainCurrency(parsedDefaultBuyIn))），无需重复输入。")
+                Text("选中的玩家开局后将自动加入，且默认终盘资产 = 起始资产（\(PokerFormatters.plainCurrency(parsedDefaultBuyIn))），无需重复输入。")
             }
         }
     }

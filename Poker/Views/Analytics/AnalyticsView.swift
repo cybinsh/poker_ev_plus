@@ -51,8 +51,8 @@ struct AnalyticsView: View {
                 LazyVStack(spacing: 16) {
                     if sessions.isEmpty {
                         EmptyStateView(
-                            title: "暂无统计数据",
-                            subtitle: "录入桌游战绩后，这里将展示月度对比、胜率分析、地点与底分拆解。",
+                            title: "暂无大富翁统计数据",
+                            subtitle: "录入大富翁对局战绩后，这里将展示月度对比、胜率分析、地点与棋盘倍率拆解。",
                             buttonTitle: "新增战绩",
                             action: onAddTap
                         )
@@ -79,7 +79,7 @@ struct AnalyticsView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "统计") {
+            .pokerPageNavigationBar(title: "大富翁 · 统计") {
                 Button(action: onSettingsTap) {
                     Image(systemName: "gearshape")
                 }

@@ -99,13 +99,13 @@ enum BalanceProposalError: Error, Equatable, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .emptyPlayers:
-            return "当前对局还没有玩家记录。"
+            return "当前大富翁对局还没有玩家记录。"
         case .alreadyBalanced:
-            return "当前总分已经对齐，无需配平。"
+            return "当前银行台账已经对齐，无需配平。"
         case .noEligibleWinners:
-            return "当前存在积分缺口，但本场没有正分（净积分 > 0）玩家，无法按正分比例分摊，请先核对各位玩家的初始分与结算分。"
+            return "当前存在银行缺口，但本场没有正收益（净资产 > 0）玩家，无法按比例分摊，请先核对各位玩家的起始与终盘资产。"
         case .noEligibleLosers:
-            return "当前存在积分溢出，但本场没有负分（净积分 < 0）玩家，无法按负分比例分配，请先核对各位玩家的初始分与结算分。"
+            return "当前存在银行盈余，但本场没有负收益（净资产 < 0）玩家，无法按比例分配，请先核对各位玩家的起始与终盘资产。"
         }
     }
 }

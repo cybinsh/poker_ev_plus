@@ -22,8 +22,8 @@ enum EntryMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .directNet: return "直接填净积分"
-        case .buyInCashOut: return "初始分 / 结算分"
+        case .directNet: return "直接填净资产"
+        case .buyInCashOut: return "起始 / 终盘资产"
         }
     }
 }

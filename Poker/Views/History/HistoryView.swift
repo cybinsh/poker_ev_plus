@@ -85,8 +85,8 @@ struct HistoryView: View {
                     historyList
                 }
             }
-            .searchable(text: $searchText, prompt: "搜索地点、底分或备注")
-            .pokerPageNavigationBar(title: "战绩") {
+            .searchable(text: $searchText, prompt: "搜索地点、棋盘倍率或备注")
+            .pokerPageNavigationBar(title: "大富翁 · 战绩") {
                 Menu {
                     Picker("排序方式", selection: $sortOption) {
                         ForEach(HistorySortOption.allCases) { option in

@@ -69,9 +69,9 @@ struct SettlementPlayerEditorSheet: View {
                     Toggle("标记为「我」（可同步至个人战绩）", isOn: $isMe)
                 }
 
-                Section("初始分与结算分") {
+                Section("起始与终盘资产") {
                     HStack(spacing: 10) {
-                        Text("初始总分")
+                        Text("起始资产")
                         Spacer()
                         TextField("0", text: $buyInText)
                             .font(.system(.title3, design: .rounded, weight: .semibold))
@@ -100,7 +100,7 @@ struct SettlementPlayerEditorSheet: View {
                     }
 
                     HStack(spacing: 10) {
-                        Text("终盘结算分")
+                        Text("终盘资产")
                         Spacer()
                         TextField("0", text: $cashOutText)
                             .font(.system(.title3, design: .rounded, weight: .semibold))
@@ -129,7 +129,7 @@ struct SettlementPlayerEditorSheet: View {
                     }
 
                     HStack {
-                        Text("原始净积分")
+                        Text("原始净资产")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text(PokerFormatters.signedCurrency(previewNet))
@@ -157,7 +157,7 @@ struct SettlementPlayerEditorSheet: View {
                     }
                 }
             }
-            .navigationTitle(player == nil ? "添加玩家" : "编辑玩家积分")
+            .navigationTitle(player == nil ? "添加大富翁玩家" : "编辑玩家资产")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
