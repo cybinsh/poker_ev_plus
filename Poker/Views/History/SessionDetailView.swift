@@ -1,15 +1,34 @@
 import SwiftUI
+import SwiftData
 
 struct SessionDetailView: View {
     let session: PokerSession
     let allRecords: [SessionRecord]
     let onEdit: () -> Void
 
+    @Query(sort: \GameSettlement.createdAt, order: .reverse) private var settlements: [GameSettlement]
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var showTransfers: Bool = false
+
     private var record: SessionRecord {
         session.record
+    }
+
+    private var matchedSettlement: GameSettlement? {
+        guard let matchedID = SettlementEngine.matchSettlementID(
+            for: record,
+            in: settlements,
+            id: \.id,
+            date: \.date,
+            location: \.location,
+            syncedSessionID: \.syncedSessionID,
+            players: \.playerRecords
+        ) else {
+            return nil
+        }
+        return settlements.first(where: { $0.id == matchedID })
     }
 
     private var cumulativePoint: CumulativePoint? {
@@ -36,6 +55,9 @@ struct SessionDetailView: View {
                 metricsGrid
                 if record.buyIn != nil && record.cashOut != nil {
                     buyInBreakdownCard
+                }
+                if let settlement = matchedSettlement {
+                    tableStandingsCard(settlement: settlement)
                 }
                 if let point = cumulativePoint {
                     cumulativeContextCard(point: point)
@@ -251,6 +273,142 @@ struct SessionDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .pokerCard()
+    }
+
+    private func tableStandingsCard(settlement: GameSettlement) -> some View {
+        let playerRecords = settlement.playerRecords
+        let summary = SettlementEngine.summary(for: playerRecords)
+        let rankedPlayers = playerRecords.sorted { lhs, rhs in
+            if abs(lhs.finalNet - rhs.finalNet) > 0.005 {
+                return lhs.finalNet > rhs.finalNet
+            }
+            return lhs.orderIndex < rhs.orderIndex
+        }
+        let transfers = summary.isSettled ? SettlementEngine.computeTransfers(for: playerRecords) : []
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("同桌全员战况")
+                        .font(.headline)
+                    Text("\(summary.playerCount) 人局 · 总买入 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if summary.hasAdjustments {
+                    Text("已按比例配平")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Color.green.opacity(0.14))
+                        )
+                }
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(rankedPlayers.enumerated()), id: \.element.id) { index, player in
+                    let playerColor = PokerTheme.profitColor(
+                        for: player.finalNet,
+                        scheme: preferences.profitColorScheme,
+                        colorScheme: colorScheme
+                    )
+
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(playerColor)
+                            .frame(width: 3.5, height: 34)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(player.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                if player.isMe {
+                                    Text("我")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1.5)
+                                        .background(
+                                            Capsule(style: .continuous)
+                                                .fill(Color.accentColor)
+                                        )
+                                }
+                            }
+
+                            Text("买 \(PokerFormatters.plainCurrency(player.buyIn)) · 走 \(PokerFormatters.plainCurrency(player.cashOut))")
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(PokerFormatters.signedCurrency(player.finalNet))
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(playerColor)
+
+                            if player.hasAdjustment {
+                                Text("原\(PokerFormatters.signedCurrency(player.rawNet)) 配\(PokerFormatters.signedCurrency(player.adjustment))")
+                                    .font(.system(size: 10, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 9)
+
+                    if index < rankedPlayers.count - 1 {
+                        Divider()
+                            .padding(.leading, 14)
+                    }
+                }
+            }
+
+            if !transfers.isEmpty {
+                Divider()
+
+                DisclosureGroup("转账明细（\(transfers.count) 笔）", isExpanded: $showTransfers) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(transfers.enumerated()), id: \.element.id) { index, transfer in
+                            HStack(spacing: 8) {
+                                Text(transfer.fromName)
+                                    .font(.caption.weight(.semibold))
+                                Image(systemName: "arrow.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(transfer.toName)
+                                    .font(.caption.weight(.semibold))
+                                Spacer()
+                                Text(PokerFormatters.plainCurrency(transfer.amount))
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                            }
+                            .padding(.vertical, 6)
+
+                            if index < transfers.count - 1 {
+                                Divider().opacity(0.4)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            }
+        }
         .pokerCard()
     }
 }

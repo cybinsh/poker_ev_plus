@@ -243,4 +243,53 @@ enum SettlementEngine {
 
         return lines.joined(separator: "\n")
     }
+
+    /// Matches a personal session to its corresponding full-table settlement (if recorded).
+    /// Priority 1: Exact `syncedSessionID == session.id`.
+    /// Priority 2: Unlinked same-day settlement with players, preferring matching `isMe` final net
+    /// or matching location / sole unlinked settlement on that day.
+    static func matchSettlementID<T>(
+        for session: SessionRecord,
+        in candidates: [T],
+        id: (T) -> UUID,
+        date: (T) -> Date,
+        location: (T) -> String,
+        syncedSessionID: (T) -> UUID?,
+        players: (T) -> [SettlementPlayerRecord],
+        calendar: Calendar = .current
+    ) -> UUID? {
+        if let direct = candidates.first(where: { syncedSessionID($0) == session.id && !players($0).isEmpty }) {
+            return id(direct)
+        }
+
+        let sameDayUnlinked = candidates.filter { item in
+            syncedSessionID(item) == nil
+                && !players(item).isEmpty
+                && calendar.isDate(date(item), inSameDayAs: session.date)
+        }
+        guard !sameDayUnlinked.isEmpty else { return nil }
+
+        if let byMeNet = sameDayUnlinked.first(where: { item in
+            guard let me = players(item).first(where: \.isMe) else { return false }
+            return abs(me.finalNet - session.netProfit) < 1.0
+        }) {
+            return id(byMeNet)
+        }
+
+        let sessionLoc = session.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !sessionLoc.isEmpty,
+           let byLocation = sameDayUnlinked.first(where: {
+               location($0).trimmingCharacters(in: .whitespacesAndNewlines) == sessionLoc
+           }) {
+            return id(byLocation)
+        }
+
+        if sameDayUnlinked.count == 1,
+           let sole = sameDayUnlinked.first,
+           location(sole).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return id(sole)
+        }
+
+        return nil
+    }
 }

@@ -187,6 +187,96 @@ func testEdgeErrors() {
     assertEqual(text.contains("B → A：300"), true, "Share text includes transfer line")
 }
 
+func testSessionSettlementMatching() {
+    struct MockTable {
+        let id: UUID
+        let date: Date
+        let location: String
+        let syncedSessionID: UUID?
+        let players: [SettlementPlayerRecord]
+    }
+
+    let day1 = Date(timeIntervalSince1970: 1_796_900_000)
+    let day2 = day1.addingTimeInterval(86_400)
+    let sessionID = UUID()
+    let session = SessionRecord(
+        id: sessionID,
+        date: day1,
+        createdAt: day1,
+        blinds: "2/4",
+        durationHours: 4,
+        netProfit: 600,
+        buyIn: 400,
+        cashOut: 1000,
+        location: "醒醒家",
+        notes: ""
+    )
+
+    let tableDirect = MockTable(
+        id: UUID(),
+        date: day2,
+        location: "",
+        syncedSessionID: sessionID,
+        players: [
+            SettlementPlayerRecord(name: "我", buyIn: 400, cashOut: 1000, isMe: true, orderIndex: 0),
+            SettlementPlayerRecord(name: "A", buyIn: 600, cashOut: 0, orderIndex: 1)
+        ]
+    )
+    let tableUnlinkedSameDay = MockTable(
+        id: UUID(),
+        date: day1,
+        location: "醒醒家",
+        syncedSessionID: nil,
+        players: [
+            SettlementPlayerRecord(name: "我", buyIn: 400, cashOut: 1000, isMe: true, orderIndex: 0),
+            SettlementPlayerRecord(name: "B", buyIn: 600, cashOut: 0, orderIndex: 1)
+        ]
+    )
+
+    let directMatch = SettlementEngine.matchSettlementID(
+        for: session,
+        in: [tableUnlinkedSameDay, tableDirect],
+        id: \.id,
+        date: \.date,
+        location: \.location,
+        syncedSessionID: \.syncedSessionID,
+        players: \.players
+    )
+    assertEqual(directMatch, tableDirect.id, "Direct syncedSessionID match takes priority")
+
+    let fallbackMatch = SettlementEngine.matchSettlementID(
+        for: session,
+        in: [tableUnlinkedSameDay],
+        id: \.id,
+        date: \.date,
+        location: \.location,
+        syncedSessionID: \.syncedSessionID,
+        players: \.players
+    )
+    assertEqual(fallbackMatch, tableUnlinkedSameDay.id, "Fallback matches unlinked same-day settlement")
+
+    let otherSession = SessionRecord(
+        id: UUID(),
+        date: day2.addingTimeInterval(86_400),
+        createdAt: day2,
+        blinds: "2/4",
+        durationHours: 3,
+        netProfit: -200,
+        location: "其他",
+        notes: ""
+    )
+    let noMatch = SettlementEngine.matchSettlementID(
+        for: otherSession,
+        in: [tableUnlinkedSameDay, tableDirect],
+        id: \.id,
+        date: \.date,
+        location: \.location,
+        syncedSessionID: \.syncedSessionID,
+        players: \.players
+    )
+    assertEqual(noMatch == nil, true, "Unrelated session does not falsely match")
+}
+
 @main
 struct SettlementTestsMain {
     static func main() {
@@ -195,6 +285,7 @@ struct SettlementTestsMain {
         testThreeWayTieRemainder()
         testDefaultBalancedNewPlayersAndDiskStore()
         testEdgeErrors()
+        testSessionSettlementMatching()
         print("All settlement engine + disk store tests passed!")
     }
 }
