@@ -49,8 +49,15 @@ struct SessionDetailView: View {
         .navigationTitle("战绩详情")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("战绩详情")
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+
             ToolbarItem(placement: toolbarTrailingPlacement) {
                 Button("编辑") {
                     PokerTheme.hapticImpact()

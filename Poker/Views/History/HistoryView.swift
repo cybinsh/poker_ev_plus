@@ -3,6 +3,8 @@ import SwiftData
 
 struct HistoryView: View {
     let sessions: [PokerSession]
+    let canGoBack: Bool
+    let onBackTap: () -> Void
     let onAddTap: () -> Void
     let onEditSession: (PokerSession) -> Void
 
@@ -109,30 +111,31 @@ struct HistoryView: View {
                     historyList
                 }
             }
-            .navigationTitle("战绩")
             .searchable(text: $searchText, prompt: "搜索地点、盲注或备注")
-            .toolbar {
-                ToolbarItemGroup(placement: toolbarTrailingPlacement) {
-                    Menu {
-                        Picker("排序方式", selection: $sortOption) {
-                            ForEach(HistorySortOption.allCases) { option in
-                                Text(option.rawValue).tag(option)
-                            }
+            .pokerPageNavigationBar(
+                title: "战绩",
+                canGoBack: canGoBack,
+                onBackTap: onBackTap
+            ) {
+                Menu {
+                    Picker("排序方式", selection: $sortOption) {
+                        ForEach(HistorySortOption.allCases) { option in
+                            Text(option.rawValue).tag(option)
                         }
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down.circle")
                     }
-                    .accessibilityLabel("排序")
-
-                    Button {
-                        PokerTheme.hapticImpact()
-                        onAddTap()
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                    }
-                    .accessibilityLabel("新增战绩")
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down.circle")
                 }
+                .accessibilityLabel("排序")
+
+                Button {
+                    PokerTheme.hapticImpact()
+                    onAddTap()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                }
+                .accessibilityLabel("新增战绩")
             }
             .alert(
                 "确认删除这条战绩？",
@@ -154,14 +157,6 @@ struct HistoryView: View {
                 Text("\(PokerFormatters.fullDate(session.date)) · \(session.location)（\(PokerFormatters.signedCurrency(session.netProfit))）删除后无法撤销。")
             }
         }
-    }
-
-    private var toolbarTrailingPlacement: ToolbarItemPlacement {
-        #if os(iOS)
-        .topBarTrailing
-        #else
-        .automatic
-        #endif
     }
 
     private var historyList: some View {

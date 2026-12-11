@@ -2,6 +2,9 @@ import SwiftUI
 
 struct AnalyticsView: View {
     let sessions: [PokerSession]
+    let canGoBack: Bool
+    let onBackTap: () -> Void
+    let onSettingsTap: () -> Void
     let onAddTap: () -> Void
 
     @Environment(AppPreferences.self) private var preferences
@@ -78,7 +81,25 @@ struct AnalyticsView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .navigationTitle("统计")
+            .pokerPageNavigationBar(
+                title: "统计",
+                canGoBack: canGoBack,
+                onBackTap: onBackTap
+            ) {
+                Button(action: onSettingsTap) {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("设置")
+
+                Button {
+                    PokerTheme.hapticImpact()
+                    onAddTap()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                }
+                .accessibilityLabel("新增战绩")
+            }
         }
     }
 

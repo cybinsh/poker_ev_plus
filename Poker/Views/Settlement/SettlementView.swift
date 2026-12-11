@@ -9,6 +9,8 @@ import AppKit
 struct SettlementView: View {
     let sessions: [PokerSession]
     let settlements: [GameSettlement]
+    let canGoBack: Bool
+    let onBackTap: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
@@ -110,34 +112,33 @@ struct SettlementView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .navigationTitle("结算")
-            .toolbar {
-                ToolbarItem(placement: toolbarLeadingPlacement) {
-                    Button {
-                        showHistorySheet = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "clock.arrow.circlepath")
-                            if settlements.count > 1 {
-                                Text("\(settlements.count)")
-                                    .font(.caption.weight(.semibold))
-                                    .monospacedDigit()
-                            }
+            .pokerPageNavigationBar(
+                title: "结算",
+                canGoBack: canGoBack,
+                onBackTap: onBackTap
+            ) {
+                Button {
+                    showHistorySheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.arrow.circlepath")
+                        if settlements.count > 1 {
+                            Text("\(settlements.count)")
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
                         }
                     }
-                    .accessibilityLabel("历史牌局账单")
                 }
+                .accessibilityLabel("历史牌局账单")
 
-                ToolbarItem(placement: toolbarTrailingPlacement) {
-                    Button {
-                        PokerTheme.hapticImpact()
-                        showNewTableSheet = true
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                    }
-                    .accessibilityLabel("新建牌局")
+                Button {
+                    PokerTheme.hapticImpact()
+                    showNewTableSheet = true
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
                 }
+                .accessibilityLabel("新建牌局")
             }
             .sheet(isPresented: $showHistorySheet) {
                 SettlementHistorySheet(
@@ -222,22 +223,6 @@ struct SettlementView: View {
                 }
             }
         }
-    }
-
-    private var toolbarLeadingPlacement: ToolbarItemPlacement {
-        #if os(iOS)
-        .topBarLeading
-        #else
-        .navigation
-        #endif
-    }
-
-    private var toolbarTrailingPlacement: ToolbarItemPlacement {
-        #if os(iOS)
-        .topBarTrailing
-        #else
-        .automatic
-        #endif
     }
 
     @ViewBuilder

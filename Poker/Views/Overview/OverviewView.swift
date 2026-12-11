@@ -2,6 +2,8 @@ import SwiftUI
 
 struct OverviewView: View {
     let sessions: [PokerSession]
+    let canGoBack: Bool
+    let onBackTap: () -> Void
     let onAddTap: () -> Void
     let onSettingsTap: () -> Void
     let onViewAllHistory: () -> Void
@@ -46,33 +48,26 @@ struct OverviewView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .navigationTitle("概览")
-            .toolbar {
-                ToolbarItemGroup(placement: toolbarTrailingPlacement) {
-                    Button(action: onSettingsTap) {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("设置")
-
-                    Button {
-                        PokerTheme.hapticImpact()
-                        onAddTap()
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                    }
-                    .accessibilityLabel("新增战绩")
+            .pokerPageNavigationBar(
+                title: "概览",
+                canGoBack: canGoBack,
+                onBackTap: onBackTap
+            ) {
+                Button(action: onSettingsTap) {
+                    Image(systemName: "gearshape")
                 }
+                .accessibilityLabel("设置")
+
+                Button {
+                    PokerTheme.hapticImpact()
+                    onAddTap()
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                }
+                .accessibilityLabel("新增战绩")
             }
         }
-    }
-
-    private var toolbarTrailingPlacement: ToolbarItemPlacement {
-        #if os(iOS)
-        .topBarTrailing
-        #else
-        .automatic
-        #endif
     }
 
     private var heroCard: some View {
