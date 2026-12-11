@@ -144,7 +144,7 @@ struct SettlementDetailView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("\(PokerFormatters.fullDate(settlement.date)) · \(settlement.location) 的结算记录和本地存档文件将被删除，无法撤销。")
+            Text("\(settlement.displayTitle) 的结算记录和本地存档文件将被删除，无法撤销。")
         }
     }
 
@@ -165,7 +165,7 @@ struct SettlementDetailView: View {
                     showEditTableSheet = true
                 } label: {
                     HStack(spacing: 6) {
-                        Text("\(PokerFormatters.fullDate(settlement.date)) · \(settlement.location)")
+                        Text(settlement.displayTitle)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         if !settlement.blinds.isEmpty {
@@ -780,10 +780,14 @@ struct SettlementDetailView: View {
             return "全员结算同步（\(summary.playerCount)人局）"
         }()
 
+        let syncedLocation = settlement.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "其他"
+            : settlement.location
+
         if let syncedID = settlement.syncedSessionID,
            let existing = sessions.first(where: { $0.id == syncedID }) {
             existing.date = settlement.date
-            existing.location = settlement.location
+            existing.location = syncedLocation
             existing.blinds = settlement.blinds
             existing.durationHours = settlement.durationHours
             existing.buyIn = mePlayer.buyIn
@@ -800,7 +804,7 @@ struct SettlementDetailView: View {
                 netProfit: record.finalNet,
                 buyIn: mePlayer.buyIn,
                 cashOut: mePlayer.cashOut + mePlayer.adjustment,
-                location: settlement.location,
+                location: syncedLocation,
                 notes: note
             )
             modelContext.insert(newSession)

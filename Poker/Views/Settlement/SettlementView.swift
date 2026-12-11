@@ -12,8 +12,17 @@ struct SettlementView: View {
     @State private var showNewTableSheet: Bool = false
     @State private var settlementToDelete: GameSettlement? = nil
 
+    /// Only suggest non-empty locations that already exist in historical settlements.
     private var suggestedLocations: [String] {
-        PokerAnalyticsEngine.suggestedLocations(from: sessions.map(\.record))
+        var seen: Set<String> = []
+        var result: [String] = []
+        for table in settlements {
+            let trimmed = table.location.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            result.append(trimmed)
+        }
+        return result
     }
 
     private var suggestedBlinds: [String] {
@@ -131,7 +140,7 @@ struct SettlementView: View {
                     settlementToDelete = nil
                 }
             } message: { target in
-                Text("\(PokerFormatters.fullDate(target.date)) · \(target.location) 的结算记录和本地存档文件将被删除，无法撤销。")
+                Text("\(target.displayTitle) 的结算记录和本地存档文件将被删除，无法撤销。")
             }
         }
     }
@@ -187,7 +196,7 @@ struct SettlementView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
-                            Text("\(PokerFormatters.fullDate(settlement.date)) · \(settlement.location)")
+                            Text(settlement.displayTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
 

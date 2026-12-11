@@ -20,9 +20,9 @@ final class GameSettlement {
         id: UUID = UUID(),
         date: Date = Date(),
         createdAt: Date = Date(),
-        location: String = "醒醒家",
+        location: String = "",
         blinds: String = "2/4",
-        defaultBuyIn: Double = 500,
+        defaultBuyIn: Double = 400,
         durationHours: Double = 4,
         notes: String = "",
         syncedSessionID: UUID? = nil
@@ -36,6 +36,12 @@ final class GameSettlement {
         self.durationHours = durationHours
         self.notes = notes
         self.syncedSessionID = syncedSessionID
+    }
+
+    var displayTitle: String {
+        let trimmed = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dateText = PokerFormatters.fullDate(date)
+        return trimmed.isEmpty ? dateText : "\(dateText) · \(trimmed)"
     }
 
     var sortedPlayers: [SettlementPlayer] {

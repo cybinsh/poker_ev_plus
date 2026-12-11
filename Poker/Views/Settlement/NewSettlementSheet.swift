@@ -27,7 +27,7 @@ struct NewSettlementSheet: View {
     @State private var date: Date = Date()
     @State private var location: String = ""
     @State private var blinds: String = "2/4"
-    @State private var defaultBuyInText: String = "500"
+    @State private var defaultBuyInText: String = "400"
     @State private var durationText: String = "4"
     @State private var selectedPlayerNames: Set<String> = []
     @State private var includeDefaultMeWhenNoHistory: Bool = true
@@ -41,7 +41,7 @@ struct NewSettlementSheet: View {
 
     private var parsedDefaultBuyIn: Double {
         let cleaned = defaultBuyInText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
-        return max(Double(cleaned) ?? 500, 1)
+        return max(Double(cleaned) ?? 400, 1)
     }
 
     private var parsedDuration: Double {
@@ -59,7 +59,7 @@ struct NewSettlementSheet: View {
                         HStack {
                             Text("地点")
                             Spacer()
-                            TextField("如：醒醒家", text: $location)
+                            TextField("选填，可自行输入", text: $location)
                                 .multilineTextAlignment(.trailing)
                         }
 
@@ -68,7 +68,7 @@ struct NewSettlementSheet: View {
                                 HStack(spacing: 8) {
                                     ForEach(suggestedLocations, id: \.self) { loc in
                                         chip(title: loc, selected: location == loc) {
-                                            location = loc
+                                            location = (location == loc) ? "" : loc
                                         }
                                     }
                                 }
@@ -116,7 +116,7 @@ struct NewSettlementSheet: View {
                         HStack {
                             Text("默认 1 手买入")
                             Spacer()
-                            TextField("500", text: $defaultBuyInText)
+                            TextField("400", text: $defaultBuyInText)
                                 .font(.system(.body, design: .rounded, weight: .semibold))
                                 .monospacedDigit()
                                 .multilineTextAlignment(.trailing)
@@ -160,8 +160,7 @@ struct NewSettlementSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existingSettlement == nil ? "开桌" : "保存") {
-                        let loc = location.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let finalLoc = loc.isEmpty ? "其他" : loc
+                        let finalLoc = location.trimmingCharacters(in: .whitespacesAndNewlines)
                         let bl = blinds.trimmingCharacters(in: .whitespacesAndNewlines)
                         let finalBlinds = bl.isEmpty ? preferences.defaultBlinds : bl
 
@@ -196,12 +195,12 @@ struct NewSettlementSheet: View {
                         : String(format: "%.1f", existing.durationHours)
                 } else {
                     date = Date()
-                    location = suggestedLocations.first ?? "醒醒家"
+                    location = ""
                     blinds = preferences.defaultBlinds
                     durationText = abs(preferences.defaultDurationHours.rounded() - preferences.defaultDurationHours) < 0.01
                         ? "\(Int(preferences.defaultDurationHours.rounded()))"
                         : String(format: "%.1f", preferences.defaultDurationHours)
-                    defaultBuyInText = "500"
+                    defaultBuyInText = "400"
                     // Pre-select players from the most recent table for 1-tap start
                     selectedPlayerNames = Set(lastGamePlayers.map(\.name))
                 }
