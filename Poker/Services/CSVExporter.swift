@@ -41,14 +41,14 @@ enum CSVExporter {
         return url
     }
 
-    private static func formatNumber(_ value: Double) -> String {
+    nonisolated private static func formatNumber(_ value: Double) -> String {
         if abs(value.rounded() - value) < 0.001 {
             return "\(Int(value.rounded()))"
         }
         return String(format: "%.2f", value)
     }
 
-    private static func escapeCSV(_ value: String) -> String {
+    nonisolated private static func escapeCSV(_ value: String) -> String {
         if value.contains(",") || value.contains("\"") || value.contains("\n") {
             let escaped = value.replacingOccurrences(of: "\"", with: "\"\"")
             return "\"\(escaped)\""

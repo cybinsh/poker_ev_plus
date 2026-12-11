@@ -1,0 +1,155 @@
+import SwiftUI
+import SwiftData
+
+struct SettingsView: View {
+    let sessions: [PokerSession]
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppPreferences.self) private var preferences
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var showResetConfirmation: Bool = false
+    @State private var exportFileURL: URL? = nil
+    @State private var statusBanner: String? = nil
+
+    private let durationOptions: [Double] = [2, 3, 4, 5, 6]
+    private let blindOptions: [String] = ["1/2", "2/4", "2/5", "5/10"]
+
+    var body: some View {
+        @Bindable var prefs = preferences
+
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("盈亏配色", selection: $prefs.profitColorScheme) {
+                        ForEach(ProfitColorScheme.allCases) { scheme in
+                            Text(scheme.title).tag(scheme)
+                        }
+                    }
+
+                    HStack {
+                        Text("配色预览")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        HStack(spacing: 10) {
+                            previewBadge(
+                                text: "+1,520",
+                                color: PokerTheme.positiveColor(
+                                    scheme: preferences.profitColorScheme,
+                                    colorScheme: colorScheme
+                                )
+                            )
+                            previewBadge(
+                                text: "-1,000",
+                                color: PokerTheme.negativeColor(
+                                    scheme: preferences.profitColorScheme,
+                                    colorScheme: colorScheme
+                                )
+                            )
+                        }
+                    }
+                } header: {
+                    Text("显示偏好")
+                }
+
+                Section {
+                    Picker("默认录入模式", selection: $prefs.defaultEntryMode) {
+                        ForEach(EntryMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+
+                    Picker("默认时长", selection: $prefs.defaultDurationHours) {
+                        ForEach(durationOptions, id: \.self) { hours in
+                            Text(PokerFormatters.hours(hours)).tag(hours)
+                        }
+                    }
+
+                    Picker("默认盲注", selection: $prefs.defaultBlinds) {
+                        ForEach(blindOptions, id: \.self) { blind in
+                            Text(blind).tag(blind)
+                        }
+                    }
+                } header: {
+                    Text("快速记账默认值")
+                }
+
+                Section {
+                    if let url = exportFileURL {
+                        ShareLink(item: url) {
+                            Label("导出战绩 CSV（共 \(sessions.count) 场）", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Button {
+                            prepareCSVExport()
+                        } label: {
+                            Label("生成 CSV 导出文件", systemImage: "square.and.arrow.up")
+                        }
+                    }
+
+                    Button(role: .destructive) {
+                        showResetConfirmation = true
+                    } label: {
+                        Label("恢复初始 28 条历史数据", systemImage: "arrow.counterclockwise")
+                    }
+                } header: {
+                    Text("数据管理")
+                } footer: {
+                    if let statusBanner {
+                        Text(statusBanner)
+                    } else {
+                        Text("所有战绩数据均安全保存在本机，可随时导出 CSV 备份或回填飞书表格。")
+                    }
+                }
+            }
+            .navigationTitle("设置")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") {
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .onAppear {
+                prepareCSVExport()
+            }
+            .alert("确认恢复初始 28 条数据？", isPresented: $showResetConfirmation) {
+                Button("恢复", role: .destructive) {
+                    do {
+                        try InitialSeedData.resetToInitialData(context: modelContext)
+                        statusBanner = "已恢复飞书初始 28 条历史战绩。"
+                        prepareCSVExport()
+                        PokerTheme.hapticImpact()
+                    } catch {
+                        statusBanner = "恢复失败：\(error.localizedDescription)"
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("当前所有新增或修改的战绩将被替换为最初的 28 场历史记录。")
+            }
+        }
+    }
+
+    private func previewBadge(text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(.caption, design: .rounded, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(color.opacity(0.14))
+            )
+    }
+
+    private func prepareCSVExport() {
+        exportFileURL = try? CSVExporter.writeTemporaryCSV(from: sessions.map(\.record))
+    }
+}

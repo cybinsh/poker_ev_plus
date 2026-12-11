@@ -172,7 +172,7 @@ struct SessionRecord: Identifiable, Hashable, Sendable {
         return value
     }
 
-    static func chronologicalComparator(_ lhs: SessionRecord, _ rhs: SessionRecord) -> Bool {
+    nonisolated static func chronologicalComparator(_ lhs: SessionRecord, _ rhs: SessionRecord) -> Bool {
         let calendar = Calendar.current
         let lhsDay = calendar.startOfDay(for: lhs.date)
         let rhsDay = calendar.startOfDay(for: rhs.date)
