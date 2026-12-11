@@ -3,8 +3,6 @@ import SwiftData
 
 struct HistoryView: View {
     let sessions: [PokerSession]
-    let canGoBack: Bool
-    let onBackTap: () -> Void
     let onAddTap: () -> Void
     let onEditSession: (PokerSession) -> Void
 
@@ -112,11 +110,7 @@ struct HistoryView: View {
                 }
             }
             .searchable(text: $searchText, prompt: "搜索地点、盲注或备注")
-            .pokerPageNavigationBar(
-                title: "战绩",
-                canGoBack: canGoBack,
-                onBackTap: onBackTap
-            ) {
+            .pokerPageNavigationBar(title: "战绩") {
                 Menu {
                     Picker("排序方式", selection: $sortOption) {
                         ForEach(HistorySortOption.allCases) { option in

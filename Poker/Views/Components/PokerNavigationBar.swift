@@ -2,8 +2,7 @@ import SwiftUI
 
 struct PokerPageNavigationBar<TrailingContent: View>: ViewModifier {
     let title: String
-    let canGoBack: Bool
-    let onBackTap: () -> Void
+    let onBackTap: (() -> Void)?
     @ViewBuilder let trailing: () -> TrailingContent
 
     func body(content: Content) -> some View {
@@ -14,20 +13,21 @@ struct PokerPageNavigationBar<TrailingContent: View>: ViewModifier {
             .toolbarBackground(.visible, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: leadingPlacement) {
-                    Button {
-                        PokerTheme.hapticSelection()
-                        onBackTap()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "chevron.backward")
-                                .font(.body.weight(.semibold))
-                            Text("返回")
-                                .font(.subheadline.weight(.medium))
+                if let onBackTap {
+                    ToolbarItem(placement: leadingPlacement) {
+                        Button {
+                            PokerTheme.hapticSelection()
+                            onBackTap()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.backward")
+                                    .font(.body.weight(.semibold))
+                                Text("返回")
+                                    .font(.subheadline.weight(.medium))
+                            }
                         }
+                        .accessibilityLabel("返回")
                     }
-                    .disabled(!canGoBack)
-                    .accessibilityLabel("返回")
                 }
 
                 ToolbarItem(placement: .principal) {
@@ -63,14 +63,12 @@ struct PokerPageNavigationBar<TrailingContent: View>: ViewModifier {
 extension View {
     func pokerPageNavigationBar<TrailingContent: View>(
         title: String,
-        canGoBack: Bool,
-        onBackTap: @escaping () -> Void,
+        onBackTap: (() -> Void)? = nil,
         @ViewBuilder trailing: @escaping () -> TrailingContent
     ) -> some View {
         modifier(
             PokerPageNavigationBar(
                 title: title,
-                canGoBack: canGoBack,
                 onBackTap: onBackTap,
                 trailing: trailing
             )

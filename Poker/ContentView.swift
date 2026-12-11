@@ -14,26 +14,9 @@ struct ContentView: View {
     @Query(sort: \GameSettlement.createdAt, order: .reverse) private var settlements: [GameSettlement]
 
     @State private var selectedTab: AppTab = .overview
-    @State private var tabHistory: [AppTab] = []
-    @State private var isNavigatingBack: Bool = false
     @State private var showAddSession: Bool = false
     @State private var editingSession: PokerSession? = nil
     @State private var showSettings: Bool = false
-
-    private var canGoBack: Bool {
-        !tabHistory.isEmpty || selectedTab != .overview
-    }
-
-    private func navigateBack() {
-        isNavigatingBack = true
-        if let previous = tabHistory.popLast() {
-            selectedTab = previous
-        } else if selectedTab != .overview {
-            selectedTab = .overview
-        } else {
-            isNavigatingBack = false
-        }
-    }
 
     private var records: [SessionRecord] {
         sessions.map(\.record)
@@ -51,8 +34,6 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             OverviewView(
                 sessions: sessions,
-                canGoBack: canGoBack,
-                onBackTap: navigateBack,
                 onAddTap: { showAddSession = true },
                 onSettingsTap: { showSettings = true },
                 onViewAllHistory: { selectedTab = .history },
@@ -65,8 +46,6 @@ struct ContentView: View {
 
             HistoryView(
                 sessions: sessions,
-                canGoBack: canGoBack,
-                onBackTap: navigateBack,
                 onAddTap: { showAddSession = true },
                 onEditSession: { session in editingSession = session }
             )
@@ -77,9 +56,7 @@ struct ContentView: View {
 
             SettlementView(
                 sessions: sessions,
-                settlements: settlements,
-                canGoBack: canGoBack,
-                onBackTap: navigateBack
+                settlements: settlements
             )
             .tabItem {
                 Label("结算", systemImage: "scale.3d")
@@ -88,8 +65,6 @@ struct ContentView: View {
 
             AnalyticsView(
                 sessions: sessions,
-                canGoBack: canGoBack,
-                onBackTap: navigateBack,
                 onSettingsTap: { showSettings = true },
                 onAddTap: { showAddSession = true }
             )
@@ -97,19 +72,6 @@ struct ContentView: View {
                 Label("统计", systemImage: "chart.bar.xaxis")
             }
             .tag(AppTab.analytics)
-        }
-        .onChange(of: selectedTab) { oldTab, newTab in
-            guard oldTab != newTab else { return }
-            if isNavigatingBack {
-                isNavigatingBack = false
-                return
-            }
-            if tabHistory.last != oldTab {
-                tabHistory.append(oldTab)
-                if tabHistory.count > 30 {
-                    tabHistory.removeFirst()
-                }
-            }
         }
         .task {
             InitialSeedData.seedIfNeeded(context: modelContext)

@@ -9,8 +9,6 @@ import AppKit
 struct SettlementView: View {
     let sessions: [PokerSession]
     let settlements: [GameSettlement]
-    let canGoBack: Bool
-    let onBackTap: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
@@ -112,11 +110,7 @@ struct SettlementView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(
-                title: "结算",
-                canGoBack: canGoBack,
-                onBackTap: onBackTap
-            ) {
+            .pokerPageNavigationBar(title: "结算") {
                 Button {
                     showHistorySheet = true
                 } label: {

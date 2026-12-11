@@ -2,8 +2,6 @@ import SwiftUI
 
 struct AnalyticsView: View {
     let sessions: [PokerSession]
-    let canGoBack: Bool
-    let onBackTap: () -> Void
     let onSettingsTap: () -> Void
     let onAddTap: () -> Void
 
@@ -81,11 +79,7 @@ struct AnalyticsView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(
-                title: "统计",
-                canGoBack: canGoBack,
-                onBackTap: onBackTap
-            ) {
+            .pokerPageNavigationBar(title: "统计") {
                 Button(action: onSettingsTap) {
                     Image(systemName: "gearshape")
                 }

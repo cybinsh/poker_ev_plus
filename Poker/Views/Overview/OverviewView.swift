@@ -2,8 +2,6 @@ import SwiftUI
 
 struct OverviewView: View {
     let sessions: [PokerSession]
-    let canGoBack: Bool
-    let onBackTap: () -> Void
     let onAddTap: () -> Void
     let onSettingsTap: () -> Void
     let onViewAllHistory: () -> Void
@@ -48,11 +46,7 @@ struct OverviewView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(
-                title: "概览",
-                canGoBack: canGoBack,
-                onBackTap: onBackTap
-            ) {
+            .pokerPageNavigationBar(title: "概览") {
                 Button(action: onSettingsTap) {
                     Image(systemName: "gearshape")
                 }
