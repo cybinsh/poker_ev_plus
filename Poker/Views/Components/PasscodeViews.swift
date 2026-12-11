@@ -114,16 +114,22 @@ struct PasscodeLockView: View {
 struct PrivacyShieldView: View {
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
+            PokerTheme.groupedBackground
                 .ignoresSafeArea()
 
-            VStack(spacing: 10) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 38, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+            VStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.14))
+                        .frame(width: 64, height: 64)
+
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                }
+
                 Text("大富翁EV+")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(.primary)
             }
         }

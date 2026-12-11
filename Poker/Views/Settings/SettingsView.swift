@@ -48,7 +48,6 @@ struct SettingsView: View {
 
                         Button {
                             PokerTheme.hapticImpact()
-                            dismiss()
                             appLock.lockIfNeeded()
                         } label: {
                             Label("立即锁定", systemImage: "lock.rotation")

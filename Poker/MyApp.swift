@@ -1,36 +1,67 @@
 import SwiftUI
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @main
 struct MyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var preferences = AppPreferences()
     @State private var appLock = AppLockManager()
+    @State private var isAppInactive: Bool = false
+
+    private var shouldShowLockScreen: Bool {
+        appLock.isPasscodeEnabled && !appLock.isUnlocked
+    }
+
+    private var shouldShowPrivacyShield: Bool {
+        appLock.isPasscodeEnabled && (isAppInactive || scenePhase != .active)
+    }
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                ContentView()
-                    .environment(preferences)
-                    .environment(appLock)
-
-                if appLock.isPasscodeEnabled && !appLock.isUnlocked {
+            Group {
+                if shouldShowLockScreen {
                     PasscodeLockView()
                         .environment(appLock)
-                        .transition(.opacity)
-                        .zIndex(2)
-                } else if appLock.isPasscodeEnabled && scenePhase == .inactive {
-                    PrivacyShieldView()
-                        .transition(.opacity)
-                        .zIndex(1)
+                } else {
+                    ZStack {
+                        ContentView()
+                            .environment(preferences)
+                            .environment(appLock)
+
+                        if shouldShowPrivacyShield {
+                            PrivacyShieldView()
+                        }
+                    }
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: appLock.isUnlocked)
             .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .background {
+                switch newPhase {
+                case .active:
+                    isAppInactive = false
+                case .inactive:
+                    isAppInactive = true
+                case .background:
+                    isAppInactive = true
                     appLock.lockIfNeeded()
+                @unknown default:
+                    break
                 }
             }
+            #if canImport(UIKit)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                isAppInactive = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                isAppInactive = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                isAppInactive = true
+                appLock.lockIfNeeded()
+            }
+            #endif
         }
         .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self])
     }
