@@ -91,7 +91,7 @@ struct SettingsView: View {
                     Button(role: .destructive) {
                         showResetConfirmation = true
                     } label: {
-                        Label("恢复初始 28 条历史数据", systemImage: "arrow.counterclockwise")
+                        Label("导入内置 28 条历史战绩", systemImage: "arrow.counterclockwise")
                     }
                 } header: {
                     Text("数据管理")
@@ -118,20 +118,20 @@ struct SettingsView: View {
             .onAppear {
                 prepareCSVExport()
             }
-            .alert("确认恢复初始 28 条数据？", isPresented: $showResetConfirmation) {
-                Button("恢复", role: .destructive) {
+            .alert("确认导入内置 28 条历史战绩？", isPresented: $showResetConfirmation) {
+                Button("导入", role: .destructive) {
                     do {
                         try InitialSeedData.resetToInitialData(context: modelContext)
-                        statusBanner = "已恢复飞书初始 28 条历史战绩。"
+                        statusBanner = "已导入内置 28 条历史战绩。"
                         prepareCSVExport()
                         PokerTheme.hapticImpact()
                     } catch {
-                        statusBanner = "恢复失败：\(error.localizedDescription)"
+                        statusBanner = "导入失败：\(error.localizedDescription)"
                     }
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("当前所有新增或修改的战绩将被替换为最初的 28 场历史记录。")
+                Text("当前所有个人战绩将被替换为内置的 28 场历史记录，请确认。")
             }
         }
     }

@@ -72,9 +72,6 @@ struct ContentView: View {
             }
             .tag(AppTab.analytics)
         }
-        .task {
-            InitialSeedData.seedIfNeeded(context: modelContext)
-        }
         .sheet(isPresented: $showAddSession) {
             SessionEditorView(
                 existingSession: nil,
