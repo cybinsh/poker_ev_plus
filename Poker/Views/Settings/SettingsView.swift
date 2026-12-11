@@ -7,20 +7,71 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
+    @Environment(AppLockManager.self) private var appLock
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showResetConfirmation: Bool = false
     @State private var exportFileURL: URL? = nil
     @State private var statusBanner: String? = nil
+    @State private var passcodeSheetMode: PasscodeSheetMode? = nil
 
     private let durationOptions: [Double] = [2, 3, 4, 5, 6]
     private let blindOptions: [String] = ["1/2", "2/4", "2/5", "5/10"]
 
     var body: some View {
         @Bindable var prefs = preferences
+        @Bindable var lock = appLock
 
         NavigationStack {
             Form {
+                Section {
+                    if appLock.isPasscodeEnabled {
+                        HStack {
+                            Label("开屏密码", systemImage: "lock.fill")
+                            Spacer()
+                            Text("已开启")
+                                .font(.subheadline)
+                                .foregroundStyle(.green)
+                        }
+
+                        if appLock.supportsBiometrics {
+                            Toggle(isOn: $lock.isBiometricsEnabled) {
+                                Label("使用 \(appLock.biometryTitle) 解锁", systemImage: appLock.biometrySystemImage)
+                            }
+                        }
+
+                        Button {
+                            passcodeSheetMode = .change
+                        } label: {
+                            Label("修改开屏密码", systemImage: "key.fill")
+                        }
+
+                        Button {
+                            PokerTheme.hapticImpact()
+                            dismiss()
+                            appLock.lockIfNeeded()
+                        } label: {
+                            Label("立即锁定", systemImage: "lock.rotation")
+                        }
+
+                        Button(role: .destructive) {
+                            passcodeSheetMode = .disable
+                        } label: {
+                            Label("关闭开屏密码", systemImage: "lock.open")
+                        }
+                    } else {
+                        Button {
+                            passcodeSheetMode = .enable
+                        } label: {
+                            Label("开启 4 位开屏密码", systemImage: "lock.badge.plus")
+                        }
+                    }
+                } header: {
+                    Text("安全与隐私")
+                } footer: {
+                    Text("开启后，每次打开 App 或从后台切回都需要验证密码，并在多任务切换视图中自动模糊隐私内容。")
+                }
+
                 Section {
                     Picker("积分配色", selection: $prefs.profitColorScheme) {
                         ForEach(ProfitColorScheme.allCases) { scheme in
@@ -115,6 +166,11 @@ struct SettingsView: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
+                }
+            }
+            .sheet(item: $passcodeSheetMode) { mode in
+                PasscodeSetupSheet(mode: mode) { message in
+                    statusBanner = message
                 }
             }
             .onAppear {

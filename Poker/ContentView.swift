@@ -95,5 +95,6 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(AppPreferences())
+        .environment(AppLockManager())
         .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self], inMemory: true)
 }
