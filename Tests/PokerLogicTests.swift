@@ -27,9 +27,25 @@ func assertApprox(
     }
 }
 
-func runTask1Tests() {
-    let seed = InitialSeedData.records
+func loadSeedFromJSON() -> (SessionsPayloadDTO, [SessionRecord]) {
+    let url = URL(fileURLWithPath: "Poker/Resources/initial_sessions.json")
+    do {
+        let data = try Data(contentsOf: url)
+        let payload = try InitialSeedData.decodePayload(from: data)
+        let records = try InitialSeedData.decodeRecords(from: data)
+        return (payload, records)
+    } catch {
+        fputs("FAIL: Could not load/decode Poker/Resources/initial_sessions.json: \(error)\n", stderr)
+        exit(1)
+    }
+}
+
+func runTask1Tests(payload: SessionsPayloadDTO, seed: [SessionRecord]) {
+    assertEqual(payload.schemaVersion, 1, "JSON schema_version should be 1")
+    assertEqual(payload.currency, "CNY", "JSON currency should be CNY")
+    assertEqual(payload.sessions.count, 28, "JSON sessions count should be 28")
     assertEqual(seed.count, 28, "Initial seed should have 28 sessions")
+    assertEqual(seed[0].id.uuidString, "00000000-0000-4000-8000-000000000001", "Deterministic UUID preserved")
     assertEqual(seed[7].location, "K.NI家", "First 2026-08-22 session should be K.NI家")
     assertEqual(seed[8].location, "醒醒家", "Second 2026-08-22 session should be 醒醒家")
     assertEqual(SessionRecord.parseBigBlind(from: "2/4"), 4.0, "Parse 2/4 BB")
@@ -41,9 +57,7 @@ func runTask1Tests() {
     assertEqual(sorted[8].location, "醒醒家", "Stable same-day chronological sort #2")
 }
 
-func runTask2Tests() {
-    let seed = InitialSeedData.records
-
+func runTask2Tests(seed: [SessionRecord]) {
     // 1. Exact Lark Sheet 统计概览 verification
     let m = PokerAnalyticsEngine.overviewMetrics(for: seed)
     assertEqual(m.totalSessions, 28, "Total sessions")
@@ -122,8 +136,9 @@ func runTask2Tests() {
 @main
 struct PokerLogicTestsMain {
     static func main() {
-        runTask1Tests()
-        runTask2Tests()
-        print("All Task 1 + Task 2 logic tests passed!")
+        let (payload, seed) = loadSeedFromJSON()
+        runTask1Tests(payload: payload, seed: seed)
+        runTask2Tests(seed: seed)
+        print("All JSON + analytics logic tests passed!")
     }
 }
