@@ -6,6 +6,7 @@ struct SettlementView: View {
     let settlements: [GameSettlement]
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppLockManager.self) private var appLock
 
     @State private var navigationPath: [UUID] = []
     @State private var pendingSettlement: GameSettlement? = nil
@@ -325,6 +326,7 @@ struct SettlementView: View {
 
     private func saveAndPersist(_ settlement: GameSettlement) {
         try? modelContext.save()
+        guard !appLock.isDecoyMode else { return }
         let snapshot = SettlementDiskStore.buildSnapshot(
             id: settlement.id,
             date: settlement.date,
@@ -401,6 +403,8 @@ struct SettlementView: View {
         }
         modelContext.delete(settlement)
         try? modelContext.save()
-        SettlementDiskStore.delete(id: deletedID)
+        if !appLock.isDecoyMode {
+            SettlementDiskStore.delete(id: deletedID)
+        }
     }
 }

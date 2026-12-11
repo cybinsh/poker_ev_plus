@@ -75,6 +75,7 @@ private enum PasscodeKeychain {
 @Observable
 final class AppLockManager {
     static let passcodeLength = 4
+    static let decoyPasscode = "1234"
     static let defaultKeychainService = "com.chenyibo.Poker.applock"
 
     private enum Keys {
@@ -96,6 +97,7 @@ final class AppLockManager {
         }
     }
     private(set) var isUnlocked: Bool
+    private(set) var isDecoyMode: Bool = false
     private(set) var isAuthenticatingBiometrics: Bool = false
 
     init(
@@ -168,7 +170,13 @@ final class AppLockManager {
 
     @discardableResult
     func unlock(with pin: String) -> Bool {
+        if pin == Self.decoyPasscode {
+            isDecoyMode = true
+            isUnlocked = true
+            return true
+        }
         guard verifyPasscode(pin) else { return false }
+        isDecoyMode = false
         isUnlocked = true
         return true
     }
@@ -181,11 +189,13 @@ final class AppLockManager {
         defaults.set(false, forKey: Keys.enabled)
         isPasscodeEnabled = false
         isBiometricsEnabled = false
+        isDecoyMode = false
         isUnlocked = true
     }
 
     func lockIfNeeded() {
         guard isPasscodeEnabled else { return }
+        isDecoyMode = false
         isUnlocked = false
     }
 
@@ -206,6 +216,7 @@ final class AppLockManager {
                 localizedReason: "解锁大富翁EV+，查看你的对局战绩与银行结算"
             )
             if success {
+                isDecoyMode = false
                 isUnlocked = true
             }
             return success

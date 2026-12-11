@@ -274,6 +274,10 @@ struct PasscodeSetupSheet: View {
             }
 
         case .enterNew:
+            if pin == AppLockManager.decoyPasscode {
+                triggerError("1234 为空数据模式保留密码，请设置其他 4 位密码")
+                return
+            }
             firstNewPin = pin
             Task {
                 try? await Task.sleep(for: .milliseconds(120))

@@ -138,7 +138,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    if InitialSeedData.hasBundledSeedFile {
+                    if InitialSeedData.hasBundledSeedFile && !appLock.isDecoyMode {
                         Button(role: .destructive) {
                             showResetConfirmation = true
                         } label: {

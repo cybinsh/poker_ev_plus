@@ -4,11 +4,51 @@ import SwiftData
 import UIKit
 #endif
 
+/// Lazily creates the real persistent SwiftData container only when entering normal mode,
+/// and provides a fresh in-memory container when unlocked with the empty-data passcode (`1234`),
+/// ensuring local disk storage is never read or modified in empty-data mode.
+@MainActor
+final class AppModelContainerStore {
+    private static let schema = Schema([
+        PokerSession.self,
+        GameSettlement.self,
+        SettlementPlayer.self
+    ])
+
+    private var persistentContainer: ModelContainer?
+    private var decoyContainer: ModelContainer?
+
+    func container(isDecoyMode: Bool) -> ModelContainer {
+        if isDecoyMode {
+            if let existing = decoyContainer {
+                return existing
+            }
+            let memoryConfig = ModelConfiguration(schema: Self.schema, isStoredInMemoryOnly: true)
+            let container = try! ModelContainer(for: Self.schema, configurations: [memoryConfig])
+            decoyContainer = container
+            return container
+        } else {
+            decoyContainer = nil
+            if let existing = persistentContainer {
+                return existing
+            }
+            let container = try! ModelContainer(for: Self.schema)
+            persistentContainer = container
+            return container
+        }
+    }
+
+    func clearDecoyContainer() {
+        decoyContainer = nil
+    }
+}
+
 @main
 struct MyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var preferences = AppPreferences()
     @State private var appLock: AppLockManager
+    @State private var containerStore = AppModelContainerStore()
     @State private var isAppInactive: Bool = false
     #if canImport(UIKit)
     @State private var privacyShield: PrivacyShieldController
@@ -39,13 +79,20 @@ struct MyApp: App {
                 } else {
                     ZStack {
                         ContentView()
+                            .id(appLock.isDecoyMode)
                             .environment(preferences)
                             .environment(appLock)
+                            .modelContainer(containerStore.container(isDecoyMode: appLock.isDecoyMode))
 
                         if shouldShowPrivacyShield {
                             PrivacyShieldView()
                         }
                     }
+                }
+            }
+            .onChange(of: appLock.isUnlocked) { _, unlocked in
+                if !unlocked {
+                    containerStore.clearDecoyContainer()
                 }
             }
             .onChange(of: scenePhase) { _, newPhase in
@@ -74,6 +121,5 @@ struct MyApp: App {
             }
             #endif
         }
-        .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self])
     }
 }
