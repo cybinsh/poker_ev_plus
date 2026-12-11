@@ -1,10 +1,25 @@
 import SwiftUI
 
+struct SelectablePlayerCandidate: Identifiable, Hashable {
+    var id: String { name }
+    let name: String
+    let isMe: Bool
+}
+
 struct NewSettlementSheet: View {
     let existingSettlement: GameSettlement?
     let suggestedLocations: [String]
     let suggestedBlinds: [String]
-    let onSave: (_ date: Date, _ location: String, _ blinds: String, _ defaultBuyIn: Double, _ durationHours: Double, _ includeMe: Bool) -> Void
+    let lastGamePlayers: [SelectablePlayerCandidate]
+    let otherHistoricalPlayers: [SelectablePlayerCandidate]
+    let onSave: (
+        _ date: Date,
+        _ location: String,
+        _ blinds: String,
+        _ defaultBuyIn: Double,
+        _ durationHours: Double,
+        _ initialPlayers: [SelectablePlayerCandidate]
+    ) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AppPreferences.self) private var preferences
@@ -14,10 +29,15 @@ struct NewSettlementSheet: View {
     @State private var blinds: String = "2/4"
     @State private var defaultBuyInText: String = "500"
     @State private var durationText: String = "4"
-    @State private var includeMe: Bool = true
+    @State private var selectedPlayerNames: Set<String> = []
+    @State private var includeDefaultMeWhenNoHistory: Bool = true
     @State private var didInitialize: Bool = false
 
     private let buyInPresets: [Double] = [200, 400, 500, 1000, 2000]
+
+    private var allCandidates: [SelectablePlayerCandidate] {
+        lastGamePlayers + otherHistoricalPlayers
+    }
 
     private var parsedDefaultBuyIn: Double {
         let cleaned = defaultBuyInText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
@@ -120,14 +140,14 @@ struct NewSettlementSheet: View {
                         }
                     }
                     .padding(.vertical, 2)
-
-                    if existingSettlement == nil {
-                        Toggle("自动把「我」加入本桌", isOn: $includeMe)
-                    }
                 } header: {
                     Text("快捷加买设置")
                 } footer: {
-                    Text("牌局进行中点击玩家行的「+1手」会自动累加此金额。")
+                    Text("牌局进行中点击玩家行的「+1手」会自动累加此金额；新入座玩家默认带走 = 买入（初始平账）。")
+                }
+
+                if existingSettlement == nil {
+                    quickPickPlayersSection
                 }
             }
             .navigationTitle(existingSettlement == nil ? "新建牌局结算" : "编辑牌局信息")
@@ -144,7 +164,19 @@ struct NewSettlementSheet: View {
                         let finalLoc = loc.isEmpty ? "其他" : loc
                         let bl = blinds.trimmingCharacters(in: .whitespacesAndNewlines)
                         let finalBlinds = bl.isEmpty ? preferences.defaultBlinds : bl
-                        onSave(date, finalLoc, finalBlinds, parsedDefaultBuyIn, parsedDuration, includeMe)
+
+                        let initialPlayers: [SelectablePlayerCandidate]
+                        if existingSettlement != nil {
+                            initialPlayers = []
+                        } else if !allCandidates.isEmpty {
+                            initialPlayers = allCandidates.filter { selectedPlayerNames.contains($0.name) }
+                        } else if includeDefaultMeWhenNoHistory {
+                            initialPlayers = [SelectablePlayerCandidate(name: "我", isMe: true)]
+                        } else {
+                            initialPlayers = []
+                        }
+
+                        onSave(date, finalLoc, finalBlinds, parsedDefaultBuyIn, parsedDuration, initialPlayers)
                         PokerTheme.hapticImpact()
                         dismiss()
                     }
@@ -170,7 +202,104 @@ struct NewSettlementSheet: View {
                         ? "\(Int(preferences.defaultDurationHours.rounded()))"
                         : String(format: "%.1f", preferences.defaultDurationHours)
                     defaultBuyInText = "500"
+                    // Pre-select players from the most recent table for 1-tap start
+                    selectedPlayerNames = Set(lastGamePlayers.map(\.name))
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var quickPickPlayersSection: some View {
+        if allCandidates.isEmpty {
+            Section("初始入座玩家") {
+                Toggle("自动把「我」加入本桌（默认配平）", isOn: $includeDefaultMeWhenNoHistory)
+            }
+        } else {
+            Section {
+                if !lastGamePlayers.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("最近一局玩家（已选 \(selectedPlayerNames.count) 人）")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("全选上一局") {
+                                PokerTheme.hapticSelection()
+                                selectedPlayerNames = Set(lastGamePlayers.map(\.name))
+                            }
+                            .font(.caption.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.accentColor)
+
+                            Text("·")
+                                .foregroundStyle(.secondary)
+
+                            Button("清空") {
+                                PokerTheme.hapticSelection()
+                                selectedPlayerNames.removeAll()
+                            }
+                            .font(.caption)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        playerWrapChips(lastGamePlayers)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                if !otherHistoricalPlayers.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("更多历史牌友")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+
+                        playerWrapChips(otherHistoricalPlayers)
+                    }
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text("快速带入历史玩家")
+            } footer: {
+                Text("选中的玩家开桌后将自动加入，且默认带走 = 买入（\(PokerFormatters.plainCurrency(parsedDefaultBuyIn))），无需重复输入。")
+            }
+        }
+    }
+
+    private func playerWrapChips(_ candidates: [SelectablePlayerCandidate]) -> some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 82), spacing: 8)],
+            alignment: .leading,
+            spacing: 8
+        ) {
+            ForEach(candidates) { candidate in
+                let isSelected = selectedPlayerNames.contains(candidate.name)
+                Button {
+                    PokerTheme.hapticSelection()
+                    if isSelected {
+                        selectedPlayerNames.remove(candidate.name)
+                    } else {
+                        selectedPlayerNames.insert(candidate.name)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
+                            .font(.caption2)
+                        Text(candidate.name)
+                            .font(.caption.weight(isSelected ? .semibold : .regular))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isSelected ? .white : .primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isSelected ? Color.accentColor : PokerTheme.tertiaryBackground)
+                    )
+                }
+                .buttonStyle(.plain)
             }
         }
     }

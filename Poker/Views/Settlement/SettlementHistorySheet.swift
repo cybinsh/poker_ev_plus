@@ -4,6 +4,7 @@ struct SettlementHistorySheet: View {
     let settlements: [GameSettlement]
     let activeSettlementID: UUID?
     let onSelect: (GameSettlement) -> Void
+    let onDuplicate: (GameSettlement) -> Void
     let onDelete: (GameSettlement) -> Void
     let onCreateNew: () -> Void
 
@@ -28,49 +29,94 @@ struct SettlementHistorySheet: View {
                     ForEach(settlements) { settlement in
                         let summary = SettlementEngine.summary(for: settlement.playerRecords)
                         let isSelected = settlement.id == activeSettlementID
+                        let playerNamesPreview = settlement.sortedPlayers.map(\.name).joined(separator: "、")
 
-                        Button {
-                            PokerTheme.hapticSelection()
-                            onSelect(settlement)
-                            dismiss()
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text("\(PokerFormatters.fullDate(settlement.date)) · \(settlement.location)")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.primary)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button {
+                                PokerTheme.hapticSelection()
+                                onSelect(settlement)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack(spacing: 6) {
+                                            Text("\(PokerFormatters.fullDate(settlement.date)) · \(settlement.location)")
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(.primary)
 
-                                        if isSelected {
-                                            Text("当前")
-                                                .font(.caption2.weight(.semibold))
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(
-                                                    Capsule(style: .continuous)
-                                                        .fill(Color.accentColor)
-                                                )
+                                            if isSelected {
+                                                Text("当前")
+                                                    .font(.caption2.weight(.semibold))
+                                                    .foregroundStyle(.white)
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(
+                                                        Capsule(style: .continuous)
+                                                            .fill(Color.accentColor)
+                                                    )
+                                            }
+                                        }
+
+                                        Text("\(summary.playerCount) 人 · 盲注 \(settlement.blinds) · 总买入 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                                            .font(.caption)
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+
+                                        if !playerNamesPreview.isEmpty {
+                                            Text(playerNamesPreview)
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
                                         }
                                     }
 
-                                    Text("\(summary.playerCount) 人 · 盲注 \(settlement.blinds) · 总买入 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
-                                        .font(.caption)
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
+                                    Spacer()
+
+                                    statusPill(summary: summary)
                                 }
-
-                                Spacer()
-
-                                statusPill(summary: summary)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 4)
+                            .buttonStyle(.plain)
+
+                            if !settlement.players.isEmpty {
+                                HStack {
+                                    Spacer()
+                                    Button {
+                                        PokerTheme.hapticImpact()
+                                        onDuplicate(settlement)
+                                        dismiss()
+                                    } label: {
+                                        Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Color.accentColor)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(
+                                                Capsule(style: .continuous)
+                                                    .fill(Color.accentColor.opacity(0.12))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
                         }
+                        .padding(.vertical, 4)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 onDelete(settlement)
                             } label: {
                                 Label("删除", systemImage: "trash")
+                            }
+
+                            if !settlement.players.isEmpty {
+                                Button {
+                                    PokerTheme.hapticImpact()
+                                    onDuplicate(settlement)
+                                    dismiss()
+                                } label: {
+                                    Label("复制人员", systemImage: "doc.on.doc")
+                                }
+                                .tint(.blue)
                             }
                         }
                     }

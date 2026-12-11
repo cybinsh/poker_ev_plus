@@ -186,7 +186,7 @@ struct SettlementPlayerEditorSheet: View {
                     isMe = player.isMe
                 } else {
                     buyInText = formatEditable(defaultBuyIn)
-                    cashOutText = ""
+                    cashOutText = formatEditable(defaultBuyIn)
                     isMe = false
                 }
             }

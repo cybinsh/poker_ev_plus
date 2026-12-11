@@ -41,24 +41,54 @@ struct SettlementView: View {
         PokerAnalyticsEngine.suggestedBlinds(from: sessions.map(\.record))
     }
 
-    private var suggestedPlayerNames: [String] {
+    /// Players from the most recent saved settlement (deduplicated, preserving order).
+    private var lastGamePlayerCandidates: [SelectablePlayerCandidate] {
+        guard let latest = settlements.first else { return [] }
+        var seen: Set<String> = []
+        var result: [SelectablePlayerCandidate] = []
+        for player in latest.sortedPlayers {
+            let trimmed = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            result.append(SelectablePlayerCandidate(name: trimmed, isMe: player.isMe))
+        }
+        return result
+    }
+
+    /// Additional historical players from earlier settlements, sorted by frequency.
+    private var otherHistoricalPlayerCandidates: [SelectablePlayerCandidate] {
+        let lastNames = Set(lastGamePlayerCandidates.map(\.name))
         var counts: [String: Int] = [:]
-        for table in settlements {
-            for player in table.players {
-                let name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty {
-                    counts[name, default: 0] += 1
-                }
+        var isMeMap: [String: Bool] = [:]
+
+        for table in settlements.dropFirst() {
+            for player in table.sortedPlayers {
+                let trimmed = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, !lastNames.contains(trimmed) else { continue }
+                counts[trimmed, default: 0] += 1
+                if player.isMe { isMeMap[trimmed] = true }
             }
         }
+
+        return counts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key < $1.key
+        }.map { name, _ in
+            SelectablePlayerCandidate(name: name, isMe: isMeMap[name] ?? false)
+        }
+    }
+
+    /// Suggested quick-pick players not yet seated in the active table (most recent table first).
+    private var suggestedPlayerNamesForActiveTable: [String] {
         let currentNames = Set(activeSettlement?.players.map(\.name) ?? [])
-        return counts
-            .filter { !currentNames.contains($0.key) }
-            .sorted {
-                if $0.value != $1.value { return $0.value > $1.value }
-                return $0.key < $1.key
-            }
-            .map(\.key)
+        var ordered: [String] = []
+        for candidate in lastGamePlayerCandidates where !currentNames.contains(candidate.name) {
+            ordered.append(candidate.name)
+        }
+        for candidate in otherHistoricalPlayerCandidates where !currentNames.contains(candidate.name) {
+            ordered.append(candidate.name)
+        }
+        return ordered
     }
 
     var body: some View {
@@ -114,6 +144,7 @@ struct SettlementView: View {
                     settlements: settlements,
                     activeSettlementID: activeSettlement?.id,
                     onSelect: { selectedSettlementID = $0.id },
+                    onDuplicate: { duplicateSettlement($0) },
                     onDelete: { deleteSettlement($0) },
                     onCreateNew: { showNewTableSheet = true }
                 )
@@ -122,15 +153,17 @@ struct SettlementView: View {
                 NewSettlementSheet(
                     existingSettlement: nil,
                     suggestedLocations: suggestedLocations,
-                    suggestedBlinds: suggestedBlinds
-                ) { date, location, blinds, defaultBuyIn, durationHours, includeMe in
+                    suggestedBlinds: suggestedBlinds,
+                    lastGamePlayers: lastGamePlayerCandidates,
+                    otherHistoricalPlayers: otherHistoricalPlayerCandidates
+                ) { date, location, blinds, defaultBuyIn, durationHours, initialPlayers in
                     createSettlement(
                         date: date,
                         location: location,
                         blinds: blinds,
                         defaultBuyIn: defaultBuyIn,
                         durationHours: durationHours,
-                        includeMe: includeMe
+                        initialPlayers: initialPlayers
                     )
                 }
             }
@@ -139,14 +172,16 @@ struct SettlementView: View {
                     NewSettlementSheet(
                         existingSettlement: settlement,
                         suggestedLocations: suggestedLocations,
-                        suggestedBlinds: suggestedBlinds
+                        suggestedBlinds: suggestedBlinds,
+                        lastGamePlayers: [],
+                        otherHistoricalPlayers: []
                     ) { date, location, blinds, defaultBuyIn, durationHours, _ in
                         settlement.date = date
                         settlement.location = location
                         settlement.blinds = blinds
                         settlement.defaultBuyIn = defaultBuyIn
                         settlement.durationHours = durationHours
-                        try? modelContext.save()
+                        saveAndPersist(settlement)
                     }
                 }
             }
@@ -155,7 +190,7 @@ struct SettlementView: View {
                     SettlementPlayerEditorSheet(
                         player: nil,
                         defaultBuyIn: settlement.defaultBuyIn,
-                        suggestedNames: suggestedPlayerNames,
+                        suggestedNames: suggestedPlayerNamesForActiveTable,
                         onSave: { name, buyIn, cashOut, isMe in
                             addPlayer(to: settlement, name: name, buyIn: buyIn, cashOut: cashOut, isMe: isMe)
                         },
@@ -168,7 +203,7 @@ struct SettlementView: View {
                     SettlementPlayerEditorSheet(
                         player: player,
                         defaultBuyIn: settlement.defaultBuyIn,
-                        suggestedNames: suggestedPlayerNames,
+                        suggestedNames: suggestedPlayerNamesForActiveTable,
                         onSave: { name, buyIn, cashOut, isMe in
                             updatePlayer(player, in: settlement, name: name, buyIn: buyIn, cashOut: cashOut, isMe: isMe)
                         },
@@ -385,7 +420,7 @@ struct SettlementView: View {
                     Button("撤销配平") {
                         PokerTheme.hapticSelection()
                         settlement.clearAdjustments()
-                        try? modelContext.save()
+                        saveAndPersist(settlement)
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.orange)
@@ -461,7 +496,7 @@ struct SettlementView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("输入玩家名快速入座（默认买入 \(PokerFormatters.plainCurrency(settlement.defaultBuyIn))）", text: $quickPlayerName)
+                TextField("输入玩家名（默认买/走 \(PokerFormatters.plainCurrency(settlement.defaultBuyIn))）", text: $quickPlayerName)
                     .font(.subheadline)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
@@ -481,17 +516,20 @@ struct SettlementView: View {
                 .disabled(quickPlayerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
-            if !suggestedPlayerNames.isEmpty {
+            if !suggestedPlayerNamesForActiveTable.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(suggestedPlayerNames.prefix(8), id: \.self) { candidate in
+                        ForEach(suggestedPlayerNamesForActiveTable.prefix(10), id: \.self) { candidate in
                             Button {
+                                let matchedIsMe = (lastGamePlayerCandidates + otherHistoricalPlayerCandidates)
+                                    .first(where: { $0.name == candidate })?.isMe ?? false
+                                let assignMe = matchedIsMe && !settlement.players.contains(where: \.isMe)
                                 addPlayer(
                                     to: settlement,
                                     name: candidate,
                                     buyIn: settlement.defaultBuyIn,
-                                    cashOut: 0,
-                                    isMe: false
+                                    cashOut: settlement.defaultBuyIn,
+                                    isMe: assignMe
                                 )
                                 PokerTheme.hapticImpact()
                             } label: {
@@ -586,7 +624,7 @@ struct SettlementView: View {
                 PokerTheme.hapticImpact()
                 player.buyIn += settlement.defaultBuyIn
                 settlement.clearAdjustments()
-                try? modelContext.save()
+                saveAndPersist(settlement)
             } label: {
                 Text("+1手")
                     .font(.caption2.weight(.semibold))
@@ -755,7 +793,22 @@ struct SettlementView: View {
         .pokerCard()
     }
 
-    // MARK: - Mutations
+    // MARK: - Mutations & Disk Persistence
+
+    private func saveAndPersist(_ settlement: GameSettlement) {
+        try? modelContext.save()
+        let snapshot = SettlementDiskStore.buildSnapshot(
+            id: settlement.id,
+            date: settlement.date,
+            location: settlement.location,
+            blinds: settlement.blinds,
+            defaultBuyIn: settlement.defaultBuyIn,
+            durationHours: settlement.durationHours,
+            syncedSessionID: settlement.syncedSessionID,
+            players: settlement.playerRecords
+        )
+        _ = try? SettlementDiskStore.save(snapshot: snapshot)
+    }
 
     private func createSettlement(
         date: Date,
@@ -763,7 +816,7 @@ struct SettlementView: View {
         blinds: String,
         defaultBuyIn: Double,
         durationHours: Double,
-        includeMe: Bool
+        initialPlayers: [SelectablePlayerCandidate]
     ) {
         let newTable = GameSettlement(
             date: date,
@@ -775,29 +828,50 @@ struct SettlementView: View {
         )
         modelContext.insert(newTable)
 
-        if includeMe {
-            let me = SettlementPlayer(
-                name: "我",
+        var hasAssignedMe = false
+        for (index, candidate) in initialPlayers.enumerated() {
+            let markAsMe = candidate.isMe && !hasAssignedMe
+            if markAsMe { hasAssignedMe = true }
+
+            let player = SettlementPlayer(
+                name: candidate.name,
                 buyIn: defaultBuyIn,
-                cashOut: 0,
-                isMe: true,
-                orderIndex: 0
+                cashOut: defaultBuyIn,
+                adjustment: 0,
+                isMe: markAsMe,
+                orderIndex: index
             )
-            me.settlement = newTable
-            newTable.players.append(me)
-            modelContext.insert(me)
+            player.settlement = newTable
+            newTable.players.append(player)
+            modelContext.insert(player)
         }
 
-        try? modelContext.save()
+        saveAndPersist(newTable)
         selectedSettlementID = newTable.id
     }
 
+    private func duplicateSettlement(_ source: GameSettlement) {
+        let candidates = source.sortedPlayers.map {
+            SelectablePlayerCandidate(name: $0.name, isMe: $0.isMe)
+        }
+        createSettlement(
+            date: Date(),
+            location: source.location,
+            blinds: source.blinds,
+            defaultBuyIn: source.defaultBuyIn,
+            durationHours: source.durationHours,
+            initialPlayers: candidates
+        )
+    }
+
     private func deleteSettlement(_ settlement: GameSettlement) {
-        if selectedSettlementID == settlement.id {
+        let deletedID = settlement.id
+        if selectedSettlementID == deletedID {
             selectedSettlementID = nil
         }
         modelContext.delete(settlement)
         try? modelContext.save()
+        SettlementDiskStore.delete(id: deletedID)
     }
 
     private func quickAddPlayer(to settlement: GameSettlement) {
@@ -807,7 +881,7 @@ struct SettlementView: View {
             to: settlement,
             name: trimmed,
             buyIn: settlement.defaultBuyIn,
-            cashOut: 0,
+            cashOut: settlement.defaultBuyIn,
             isMe: trimmed == "我" && !settlement.players.contains(where: \.isMe)
         )
         quickPlayerName = ""
@@ -839,7 +913,7 @@ struct SettlementView: View {
         settlement.players.append(player)
         settlement.clearAdjustments()
         modelContext.insert(player)
-        try? modelContext.save()
+        saveAndPersist(settlement)
     }
 
     private func updatePlayer(
@@ -863,14 +937,14 @@ struct SettlementView: View {
         if numbersChanged {
             settlement.clearAdjustments()
         }
-        try? modelContext.save()
+        saveAndPersist(settlement)
     }
 
     private func deletePlayer(_ player: SettlementPlayer, from settlement: GameSettlement) {
         settlement.players.removeAll { $0.id == player.id }
         settlement.clearAdjustments()
         modelContext.delete(player)
-        try? modelContext.save()
+        saveAndPersist(settlement)
     }
 
     private func applyProposal(_ proposal: BalanceProposal, to settlement: GameSettlement) {
@@ -878,7 +952,7 @@ struct SettlementView: View {
         for player in settlement.players {
             player.adjustment = map[player.id] ?? 0
         }
-        try? modelContext.save()
+        saveAndPersist(settlement)
     }
 
     private func syncMeToPersonalLedger(
@@ -922,7 +996,7 @@ struct SettlementView: View {
             syncFeedback = "已成功同步到个人「战绩」✓"
         }
 
-        try? modelContext.save()
+        saveAndPersist(settlement)
         PokerTheme.hapticImpact()
         Task {
             try? await Task.sleep(for: .seconds(3))
