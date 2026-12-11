@@ -61,6 +61,13 @@ enum InitialSeedData {
     static let bundledResourceName = "initial_sessions"
     static let bundledResourceExtension = "json"
 
+    static var hasBundledSeedFile: Bool {
+        Bundle.main.url(
+            forResource: bundledResourceName,
+            withExtension: bundledResourceExtension
+        ) != nil
+    }
+
     static var records: [SessionRecord] {
         (try? loadBundledRecords()) ?? []
     }

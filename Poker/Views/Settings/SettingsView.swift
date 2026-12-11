@@ -88,10 +88,12 @@ struct SettingsView: View {
                         }
                     }
 
-                    Button(role: .destructive) {
-                        showResetConfirmation = true
-                    } label: {
-                        Label("导入内置 28 条历史战绩", systemImage: "arrow.counterclockwise")
+                    if InitialSeedData.hasBundledSeedFile {
+                        Button(role: .destructive) {
+                            showResetConfirmation = true
+                        } label: {
+                            Label("导入本地 28 条历史战绩", systemImage: "arrow.counterclockwise")
+                        }
                     }
                 } header: {
                     Text("数据管理")
