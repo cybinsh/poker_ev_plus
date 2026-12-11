@@ -150,6 +150,12 @@ struct SessionDetailView: View {
             )
 
             MetricCardView(
+                title: "BB / 小时",
+                value: PokerFormatters.signedBBPerHour(record.bbPerHour),
+                valueColor: record.bbPerHour != nil ? profitColor : .secondary
+            )
+
+            MetricCardView(
                 title: "对局时长",
                 value: PokerFormatters.hours(record.durationHours)
             )
@@ -157,12 +163,6 @@ struct SessionDetailView: View {
             MetricCardView(
                 title: "盲注级别",
                 value: record.blinds.isEmpty ? "—" : record.blinds
-            )
-
-            MetricCardView(
-                title: "BB / 小时",
-                value: PokerFormatters.signedBBPerHour(record.bbPerHour),
-                valueColor: record.bbPerHour != nil ? profitColor : .secondary
             )
         }
     }
