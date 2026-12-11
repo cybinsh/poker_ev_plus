@@ -8,8 +8,19 @@ import UIKit
 struct MyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var preferences = AppPreferences()
-    @State private var appLock = AppLockManager()
+    @State private var appLock: AppLockManager
     @State private var isAppInactive: Bool = false
+    #if canImport(UIKit)
+    @State private var privacyShield: PrivacyShieldController
+    #endif
+
+    init() {
+        let lock = AppLockManager()
+        _appLock = State(initialValue: lock)
+        #if canImport(UIKit)
+        _privacyShield = State(initialValue: PrivacyShieldController(appLock: lock))
+        #endif
+    }
 
     private var shouldShowLockScreen: Bool {
         appLock.isPasscodeEnabled && !appLock.isUnlocked

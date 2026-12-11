@@ -6,6 +6,7 @@ import UIKit
 // MARK: - Full-screen Lock Screen
 
 struct PasscodeLockView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppLockManager.self) private var appLock
     @State private var enteredPin: String = ""
     @State private var errorMessage: String? = nil
@@ -58,11 +59,16 @@ struct PasscodeLockView: View {
             }
             .padding(.horizontal, 28)
         }
-        .task {
-            guard !didAttemptAutoBiometrics else { return }
+        .task(id: scenePhase) {
+            if scenePhase == .background {
+                didAttemptAutoBiometrics = false
+                return
+            }
+            guard scenePhase == .active, !didAttemptAutoBiometrics else { return }
             didAttemptAutoBiometrics = true
             if appLock.isBiometricsEnabled && appLock.supportsBiometrics {
                 try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, scenePhase == .active else { return }
                 _ = await appLock.authenticateWithBiometrics()
             }
         }
