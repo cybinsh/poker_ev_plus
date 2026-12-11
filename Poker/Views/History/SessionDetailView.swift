@@ -53,9 +53,6 @@ struct SessionDetailView: View {
             VStack(spacing: 16) {
                 headerCard
                 metricsGrid
-                if record.buyIn != nil && record.cashOut != nil {
-                    buyInBreakdownCard
-                }
                 if let settlement = matchedSettlement {
                     tableStandingsCard(settlement: settlement)
                 }
@@ -136,6 +133,38 @@ struct SessionDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            if let buyIn = record.buyIn, let cashOut = record.cashOut {
+                Divider()
+                    .padding(.top, 2)
+
+                HStack(spacing: 0) {
+                    VStack(spacing: 4) {
+                        Text("总买入")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(PokerFormatters.plainCurrency(buyIn))
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    Divider()
+                        .frame(height: 30)
+
+                    VStack(spacing: 4) {
+                        Text("结账离桌")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(PokerFormatters.plainCurrency(cashOut))
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pokerCard(padding: 18)
@@ -165,51 +194,6 @@ struct SessionDetailView: View {
                 value: record.blinds.isEmpty ? "—" : record.blinds
             )
         }
-    }
-
-    private var buyInBreakdownCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("买入与结账明细")
-                .font(.headline)
-
-            HStack(spacing: 0) {
-                VStack(spacing: 4) {
-                    Text("总买入")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(PokerFormatters.plainCurrency(record.buyIn ?? 0))
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                }
-                .frame(maxWidth: .infinity)
-
-                Divider().frame(height: 30)
-
-                VStack(spacing: 4) {
-                    Text("结账离桌")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(PokerFormatters.plainCurrency(record.cashOut ?? 0))
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                }
-                .frame(maxWidth: .infinity)
-
-                Divider().frame(height: 30)
-
-                VStack(spacing: 4) {
-                    Text("本场 ROI")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(record.roi.map(PokerFormatters.signedPercentage) ?? "—")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(profitColor)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .pokerCard()
     }
 
     private func cumulativeContextCard(point: CumulativePoint) -> some View {
