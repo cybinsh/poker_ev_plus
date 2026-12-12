@@ -201,6 +201,68 @@ struct QuickMathView: View {
     private var drawsContent: some View {
         let calc = PokerQuickMathEngine.calculateOuts(selectedOuts)
 
+        // Compact Draw Table
+        VStack(alignment: .leading, spacing: 10) {
+            Text("常见听牌")
+                .font(.headline)
+
+            HStack(spacing: 6) {
+                Text("听牌")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Outs")
+                    .frame(width: 36, alignment: .trailing)
+                Text("转牌")
+                    .frame(width: 50, alignment: .trailing)
+                Text("河牌")
+                    .frame(width: 54, alignment: .trailing)
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+
+            VStack(spacing: 0) {
+                let draws = PokerQuickMathEngine.commonDraws
+                ForEach(Array(draws.enumerated()), id: \.element.id) { index, draw in
+                    Button {
+                        PokerTheme.hapticSelection()
+                        selectedOuts = draw.outs
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(draw.name)
+                                .font(.subheadline.weight(selectedOuts == draw.outs ? .bold : .medium))
+                                .foregroundStyle(selectedOuts == draw.outs ? Color.accentColor : .primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Text("\(draw.outs)")
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 36, alignment: .trailing)
+
+                            Text(formatPercent(draw.flopToTurn))
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 50, alignment: .trailing)
+
+                            Text(formatPercent(draw.flopToRiver))
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 54, alignment: .trailing)
+                        }
+                        .padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if index < draws.count - 1 {
+                        Divider().opacity(0.45)
+                    }
+                }
+            }
+        }
+        .pokerCard(padding: 16)
+
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Outs 速算")
@@ -266,68 +328,6 @@ struct QuickMathView: View {
                     subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate))",
                     color: .orange
                 )
-            }
-        }
-        .pokerCard(padding: 16)
-
-        // Compact Draw Table
-        VStack(alignment: .leading, spacing: 10) {
-            Text("常见听牌")
-                .font(.headline)
-
-            HStack(spacing: 6) {
-                Text("听牌")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Outs")
-                    .frame(width: 36, alignment: .trailing)
-                Text("转牌")
-                    .frame(width: 50, alignment: .trailing)
-                Text("河牌")
-                    .frame(width: 54, alignment: .trailing)
-            }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
-
-            VStack(spacing: 0) {
-                let draws = PokerQuickMathEngine.commonDraws
-                ForEach(Array(draws.enumerated()), id: \.element.id) { index, draw in
-                    Button {
-                        PokerTheme.hapticSelection()
-                        selectedOuts = draw.outs
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(draw.name)
-                                .font(.subheadline.weight(selectedOuts == draw.outs ? .bold : .medium))
-                                .foregroundStyle(selectedOuts == draw.outs ? Color.accentColor : .primary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                            Text("\(draw.outs)")
-                                .font(.system(.caption, design: .rounded, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(width: 36, alignment: .trailing)
-
-                            Text(formatPercent(draw.flopToTurn))
-                                .font(.system(.caption, design: .rounded, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(width: 50, alignment: .trailing)
-
-                            Text(formatPercent(draw.flopToRiver))
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 54, alignment: .trailing)
-                        }
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if index < draws.count - 1 {
-                        Divider().opacity(0.45)
-                    }
-                }
             }
         }
         .pokerCard(padding: 16)
@@ -409,7 +409,8 @@ struct QuickMathView: View {
             Chart(sortedAA) { item in
                 BarMark(
                     x: .value("对手", item.villainHand),
-                    y: .value("胜率", item.heroEquity * 100)
+                    yStart: .value("基准", 65),
+                    yEnd: .value("胜率", item.heroEquity * 100)
                 )
                 .foregroundStyle(
                     item.villainHand == "76s"
@@ -424,8 +425,11 @@ struct QuickMathView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .chartYScale(domain: 65...100)
+            .chartYScale(domain: 65...102)
             .chartYAxis(.hidden)
+            .chartPlotStyle { plotArea in
+                plotArea.clipped()
+            }
             .chartXAxis {
                 AxisMarks { value in
                     AxisValueLabel {
@@ -437,7 +441,7 @@ struct QuickMathView: View {
                     }
                 }
             }
-            .frame(height: 152)
+            .frame(height: 156)
         }
         .pokerCard(padding: 16)
     }
@@ -465,12 +469,14 @@ struct QuickMathView: View {
 
                             Spacer(minLength: 6)
 
+                            let heroPct = (item.heroEquity * 1000).rounded() / 10
+                            let villainPct = max(0, (100.0 - heroPct) * 10).rounded() / 10
                             HStack(spacing: 4) {
-                                Text(formatPercent(item.heroEquity))
+                                Text(String(format: "%.1f%%", heroPct))
                                     .foregroundStyle(Color.accentColor)
                                 Text("/")
                                     .foregroundStyle(.tertiary)
-                                Text(formatPercent(item.villainEquity))
+                                Text(String(format: "%.1f%%", villainPct))
                                     .foregroundStyle(.secondary)
                             }
                             .font(.system(.caption, design: .rounded, weight: .bold))
