@@ -155,13 +155,19 @@ struct SessionEditorView: View {
             }
             .buttonStyle(.plain)
 
-            TextField("输入净分变动（0 代表平局）", text: $directAmountText)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
+            TextField(
+                "",
+                text: $directAmountText,
+                prompt: Text("输入净分变动（0 代表平局）")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            )
+            .font(.system(.title3, design: .rounded, weight: .bold))
+            .monospacedDigit()
+            .multilineTextAlignment(.trailing)
+            #if os(iOS)
+            .keyboardType(.decimalPad)
+            #endif
         }
         .padding(.vertical, 4)
     }
