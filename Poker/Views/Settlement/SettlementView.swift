@@ -7,6 +7,8 @@ struct SettlementListContentView: View {
     let onRequestNewSettlement: () -> Void
     let onDuplicateSettlement: (GameSettlement) -> Void
     let onDeleteSettlement: (GameSettlement) -> Void
+    var isEditing: Bool = false
+    var selectedSettlementIDs: Binding<Set<UUID>> = .constant([])
 
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
@@ -100,7 +102,19 @@ struct SettlementListContentView: View {
         #endif
     }
 
+    private func toggleSelection(for settlement: GameSettlement) {
+        PokerTheme.hapticSelection()
+        var current = selectedSettlementIDs.wrappedValue
+        if current.contains(settlement.id) {
+            current.remove(settlement.id)
+        } else {
+            current.insert(settlement.id)
+        }
+        selectedSettlementIDs.wrappedValue = current
+    }
+
     private func settlementHistoryRow(_ settlement: GameSettlement) -> some View {
+        let isSelected = selectedSettlementIDs.wrappedValue.contains(settlement.id)
         let records = settlement.playerRecords
         let summary = SettlementEngine.summary(for: records)
         let meRecord = records.first(where: \.isMe)
@@ -131,132 +145,198 @@ struct SettlementListContentView: View {
             return "进行中"
         }()
 
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                guard settlementToDelete == nil, Date() >= suppressTapUntil else { return }
-                onSelectSettlement(settlement)
-            } label: {
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(barColor)
-                        .frame(width: 3.5, height: 38)
+        return Group {
+            if isEditing {
+                Button {
+                    toggleSelection(for: settlement)
+                } label: {
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+                            .contentTransition(.symbolEffect(.replace))
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(trimmedLocation.isEmpty ? slashDate : trimmedLocation)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            settlementRowHeader(
+                                trimmedLocation: trimmedLocation,
+                                slashDate: slashDate,
+                                durationText: durationText,
+                                summary: summary,
+                                meRecord: meRecord,
+                                meNetColor: meNetColor,
+                                barColor: barColor,
+                                showChevron: false
+                            )
 
-                            Text("\(summary.playerCount) 人")
-                                .font(.caption2.weight(.medium))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(PokerTheme.tertiaryBackground)
-                                )
-                        }
+                            if !settlement.players.isEmpty {
+                                Divider()
+                                    .opacity(0.45)
 
-                        HStack(spacing: 5) {
-                            if !trimmedLocation.isEmpty {
-                                Text(slashDate)
-                                Text("·")
+                                Text(playerNamesPreview.isEmpty ? "\(settlement.players.count) 位玩家" : playerNamesPreview)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
-                            Text(durationText)
                         }
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
                     }
-
-                    Spacer(minLength: 8)
-
-                    VStack(alignment: .trailing, spacing: 4) {
-                        if let meRecord {
-                            Text(PokerFormatters.signedCurrency(meRecord.finalNet))
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .monospacedDigit()
-                                .foregroundStyle(meNetColor)
-                        }
-
-                        statusPill(summary: summary)
-                    }
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.primary)
-
-            if !settlement.players.isEmpty {
-                Divider()
-                    .opacity(0.45)
-
-                HStack(alignment: .center, spacing: 8) {
-                    Text(playerNamesPreview.isEmpty ? "\(settlement.players.count) 位玩家" : playerNamesPreview)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 6)
-
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
                     Button {
                         guard settlementToDelete == nil, Date() >= suppressTapUntil else { return }
-                        PokerTheme.hapticImpact()
-                        onDuplicateSettlement(settlement)
+                        onSelectSettlement(settlement)
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "doc.on.doc")
-                            Text("复制开新局")
-                        }
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(Color.accentColor.opacity(0.12))
+                        settlementRowHeader(
+                            trimmedLocation: trimmedLocation,
+                            slashDate: slashDate,
+                            durationText: durationText,
+                            summary: summary,
+                            meRecord: meRecord,
+                            meNetColor: meNetColor,
+                            barColor: barColor,
+                            showChevron: true
                         )
                     }
                     .buttonStyle(.borderless)
+                    .foregroundStyle(.primary)
+
+                    if !settlement.players.isEmpty {
+                        Divider()
+                            .opacity(0.45)
+
+                        HStack(alignment: .center, spacing: 8) {
+                            Text(playerNamesPreview.isEmpty ? "\(settlement.players.count) 位玩家" : playerNamesPreview)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 6)
+
+                            Button {
+                                guard settlementToDelete == nil, Date() >= suppressTapUntil else { return }
+                                PokerTheme.hapticImpact()
+                                onDuplicateSettlement(settlement)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "doc.on.doc")
+                                    Text("复制开新局")
+                                }
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.accentColor.opacity(0.12))
+                                )
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
                 }
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+                        .onEnded { _ in
+                            suppressTapUntil = Date().addingTimeInterval(0.6)
+                            PokerTheme.hapticMediumImpact()
+                            settlementToDelete = settlement
+                        }
+                )
+                #if os(macOS)
+                .contextMenu {
+                    if !settlement.players.isEmpty {
+                        Button {
+                            PokerTheme.hapticImpact()
+                            onDuplicateSettlement(settlement)
+                        } label: {
+                            Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
+                        }
+                    }
+
+                    Button(role: .destructive) {
+                        settlementToDelete = settlement
+                    } label: {
+                        Label("删除对局", systemImage: "trash")
+                    }
+                }
+                #endif
             }
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
-                .onEnded { _ in
-                    suppressTapUntil = Date().addingTimeInterval(0.6)
-                    PokerTheme.hapticMediumImpact()
-                    settlementToDelete = settlement
+    }
+
+    private func settlementRowHeader(
+        trimmedLocation: String,
+        slashDate: String,
+        durationText: String,
+        summary: SettlementSummary,
+        meRecord: SettlementPlayerRecord?,
+        meNetColor: Color,
+        barColor: Color,
+        showChevron: Bool
+    ) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(barColor)
+                .frame(width: 3.5, height: 38)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(trimmedLocation.isEmpty ? slashDate : trimmedLocation)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Text("\(summary.playerCount) 人")
+                        .font(.caption2.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(PokerTheme.tertiaryBackground)
+                        )
                 }
-        )
-        #if os(macOS)
-        .contextMenu {
-            if !settlement.players.isEmpty {
-                Button {
-                    PokerTheme.hapticImpact()
-                    onDuplicateSettlement(settlement)
-                } label: {
-                    Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
+
+                HStack(spacing: 5) {
+                    if !trimmedLocation.isEmpty {
+                        Text(slashDate)
+                        Text("·")
+                    }
+                    Text(durationText)
                 }
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
             }
 
-            Button(role: .destructive) {
-                settlementToDelete = settlement
-            } label: {
-                Label("删除对局", systemImage: "trash")
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                if let meRecord {
+                    Text(PokerFormatters.signedCurrency(meRecord.finalNet))
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(meNetColor)
+                }
+
+                statusPill(summary: summary)
+            }
+
+            if showChevron {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
         }
-        #endif
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private func statusColor(for summary: SettlementSummary) -> Color {

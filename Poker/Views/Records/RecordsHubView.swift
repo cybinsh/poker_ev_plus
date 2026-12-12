@@ -29,10 +29,36 @@ struct RecordsHubView: View {
     @Environment(AppLockManager.self) private var appLock
 
     @State private var historySortOption: HistorySortOption = .dateDescending
+    @State private var isEditing: Bool = false
+    @State private var selectedSessionIDs: Set<UUID> = []
+    @State private var selectedSettlementIDs: Set<UUID> = []
+    @State private var showBatchDeleteConfirm: Bool = false
 
     private var visibleSettlements: [GameSettlement] {
         guard let draftID = draftSettlementID else { return settlements }
         return settlements.filter { $0.id != draftID }
+    }
+
+    private var currentAllIDs: Set<UUID> {
+        switch segment {
+        case .personal:
+            return Set(sessions.map(\.id))
+        case .settlement:
+            return Set(visibleSettlements.map(\.id))
+        }
+    }
+
+    private var currentSelectedIDs: Set<UUID> {
+        switch segment {
+        case .personal:
+            return selectedSessionIDs.intersection(currentAllIDs)
+        case .settlement:
+            return selectedSettlementIDs.intersection(currentAllIDs)
+        }
+    }
+
+    private var isAllSelected: Bool {
+        !currentAllIDs.isEmpty && currentSelectedIDs.count == currentAllIDs.count
     }
 
     private var suggestedLocations: [String] {
@@ -70,35 +96,45 @@ struct RecordsHubView: View {
                     .pickerStyle(.segmented)
                     .onChange(of: segment) { _, _ in
                         PokerTheme.hapticSelection()
+                        selectedSessionIDs.removeAll()
+                        selectedSettlementIDs.removeAll()
+                        if isEditing && currentAllIDs.isEmpty {
+                            withAnimation(.snappy(duration: 0.22)) {
+                                isEditing = false
+                            }
+                        }
                     }
 
-                    Button {
-                        PokerTheme.hapticImpact()
-                        if segment == .personal {
-                            onAddSessionTap()
-                        } else {
-                            onRequestNewSettlement()
+                    if !isEditing {
+                        Button {
+                            PokerTheme.hapticImpact()
+                            if segment == .personal {
+                                onAddSessionTap()
+                            } else {
+                                onRequestNewSettlement()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(segment == .personal ? "新增历史战绩" : "新增多人对局")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.12))
+                            )
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                            Text(segment == .personal ? "新增历史战绩" : "新增多人对局")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .foregroundStyle(Color.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.12))
-                        )
+                        .buttonStyle(.plain)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
-                .padding(.bottom, 4)
+                .padding(.bottom, isEditing ? 8 : 4)
                 .background(PokerTheme.groupedBackground)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 28, coordinateSpace: .local)
@@ -128,7 +164,9 @@ struct RecordsHubView: View {
                             navigationPath.append(.session(session.id))
                         },
                         sortOption: $historySortOption,
-                        embeddedInHub: true
+                        embeddedInHub: true,
+                        isEditing: isEditing,
+                        selectedSessionIDs: $selectedSessionIDs
                     )
                     .tag(RecordsSegment.personal)
 
@@ -139,7 +177,9 @@ struct RecordsHubView: View {
                         },
                         onRequestNewSettlement: onRequestNewSettlement,
                         onDuplicateSettlement: duplicateSettlement,
-                        onDeleteSettlement: deleteSettlement
+                        onDeleteSettlement: deleteSettlement,
+                        isEditing: isEditing,
+                        selectedSettlementIDs: $selectedSettlementIDs
                     )
                     .tag(RecordsSegment.settlement)
                 }
@@ -155,7 +195,9 @@ struct RecordsHubView: View {
                             navigationPath.append(.session(session.id))
                         },
                         sortOption: $historySortOption,
-                        embeddedInHub: true
+                        embeddedInHub: true,
+                        isEditing: isEditing,
+                        selectedSessionIDs: $selectedSessionIDs
                     )
                     .opacity(segment == .personal ? 1 : 0)
                     .allowsHitTesting(segment == .personal)
@@ -168,7 +210,9 @@ struct RecordsHubView: View {
                         },
                         onRequestNewSettlement: onRequestNewSettlement,
                         onDuplicateSettlement: duplicateSettlement,
-                        onDeleteSettlement: deleteSettlement
+                        onDeleteSettlement: deleteSettlement,
+                        isEditing: isEditing,
+                        selectedSettlementIDs: $selectedSettlementIDs
                     )
                     .opacity(segment == .settlement ? 1 : 0)
                     .allowsHitTesting(segment == .settlement)
@@ -178,8 +222,39 @@ struct RecordsHubView: View {
                 #endif
             }
             .background(PokerTheme.groupedBackground)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isEditing {
+                    batchEditBottomBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.22), value: isEditing)
             .pokerPageNavigationBar(title: "战绩") {
-                EmptyView()
+                Button {
+                    PokerTheme.hapticSelection()
+                    withAnimation(.snappy(duration: 0.22)) {
+                        if isEditing {
+                            exitEditMode()
+                        } else {
+                            isEditing = true
+                        }
+                    }
+                } label: {
+                    Text(isEditing ? "完成" : "编辑")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .disabled(!isEditing && currentAllIDs.isEmpty)
+            }
+            .alert(
+                batchDeleteAlertTitle,
+                isPresented: $showBatchDeleteConfirm
+            ) {
+                Button("删除 \(currentSelectedIDs.count) \(segment == .personal ? "条" : "场")", role: .destructive) {
+                    performBatchDelete()
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text(batchDeleteAlertMessage)
             }
             .navigationDestination(for: RecordsRoute.self) { route in
                 switch route {
@@ -258,11 +333,151 @@ struct RecordsHubView: View {
                 }
             }
             .onChange(of: navigationPath) { _, newPath in
+                if !newPath.isEmpty && isEditing {
+                    exitEditMode()
+                }
                 guard let draftID = draftSettlementID else { return }
                 if !newPath.contains(.settlement(draftID)) {
                     discardUntouchedDraft(id: draftID)
                 }
             }
+            .onChange(of: currentAllIDs) { _, newIDs in
+                selectedSessionIDs = selectedSessionIDs.intersection(Set(sessions.map(\.id)))
+                selectedSettlementIDs = selectedSettlementIDs.intersection(Set(visibleSettlements.map(\.id)))
+                if isEditing && newIDs.isEmpty {
+                    withAnimation(.snappy(duration: 0.22)) {
+                        exitEditMode()
+                    }
+                }
+            }
+        }
+    }
+
+    private var batchDeleteAlertTitle: String {
+        let count = currentSelectedIDs.count
+        return segment == .personal
+            ? "确认删除选中的 \(count) 条战绩？"
+            : "确认删除选中的 \(count) 场多人对局？"
+    }
+
+    private var batchDeleteAlertMessage: String {
+        segment == .personal
+            ? "删除后无法撤销，将从个人战绩和统计数据中永久移除。"
+            : "选中对局的结算记录和本地存档文件将被删除，无法撤销。"
+    }
+
+    private var batchEditBottomBar: some View {
+        let selectedCount = currentSelectedIDs.count
+        return HStack(spacing: 12) {
+            Button {
+                PokerTheme.hapticSelection()
+                toggleSelectAll()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: isAllSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.body)
+                    Text(isAllSelected ? "取消全选" : "全选")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(isAllSelected ? Color.accentColor : .primary)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 4)
+            }
+            .buttonStyle(.plain)
+            .disabled(currentAllIDs.isEmpty)
+
+            Spacer(minLength: 8)
+
+            if selectedCount > 0 {
+                Text("已选 \(selectedCount) 项")
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                PokerTheme.hapticMediumImpact()
+                showBatchDeleteConfirm = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "trash")
+                        .font(.subheadline.weight(.semibold))
+                    Text(selectedCount > 0 ? "删除 (\(selectedCount))" : "删除")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(selectedCount > 0 ? Color.red : Color.secondary.opacity(0.35))
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(selectedCount == 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .shadow(color: .black.opacity(0.12), radius: 12, x: 0, y: 4)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+        )
+        .padding(.horizontal, 16)
+        #if os(iOS)
+        .padding(.bottom, 16)
+        #else
+        .padding(.bottom, 12)
+        #endif
+    }
+
+    private func toggleSelectAll() {
+        switch segment {
+        case .personal:
+            if isAllSelected {
+                selectedSessionIDs.removeAll()
+            } else {
+                selectedSessionIDs = currentAllIDs
+            }
+        case .settlement:
+            if isAllSelected {
+                selectedSettlementIDs.removeAll()
+            } else {
+                selectedSettlementIDs = currentAllIDs
+            }
+        }
+    }
+
+    private func exitEditMode() {
+        isEditing = false
+        selectedSessionIDs.removeAll()
+        selectedSettlementIDs.removeAll()
+    }
+
+    private func performBatchDelete() {
+        switch segment {
+        case .personal:
+            let idsToDelete = selectedSessionIDs
+            let targets = sessions.filter { idsToDelete.contains($0.id) }
+            for session in targets {
+                modelContext.delete(session)
+            }
+            try? modelContext.save()
+        case .settlement:
+            let idsToDelete = selectedSettlementIDs
+            let targets = visibleSettlements.filter { idsToDelete.contains($0.id) }
+            for settlement in targets {
+                deleteSettlement(settlement)
+            }
+        }
+
+        withAnimation(.snappy(duration: 0.22)) {
+            exitEditMode()
         }
     }
 

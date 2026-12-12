@@ -8,6 +8,8 @@ struct HistoryView: View {
     let onSelectSession: ((PokerSession) -> Void)?
     private let externalSortOption: Binding<HistorySortOption>?
     let embeddedInHub: Bool
+    let isEditing: Bool
+    private let selectedSessionIDs: Binding<Set<UUID>>
 
     init(
         sessions: [PokerSession],
@@ -15,7 +17,9 @@ struct HistoryView: View {
         onEditSession: @escaping (PokerSession) -> Void,
         onSelectSession: ((PokerSession) -> Void)? = nil,
         sortOption: Binding<HistorySortOption>? = nil,
-        embeddedInHub: Bool = false
+        embeddedInHub: Bool = false,
+        isEditing: Bool = false,
+        selectedSessionIDs: Binding<Set<UUID>> = .constant([])
     ) {
         self.sessions = sessions
         self.onAddTap = onAddTap
@@ -23,6 +27,8 @@ struct HistoryView: View {
         self.onSelectSession = onSelectSession
         self.externalSortOption = sortOption
         self.embeddedInHub = embeddedInHub
+        self.isEditing = isEditing
+        self.selectedSessionIDs = selectedSessionIDs
     }
 
     @Environment(\.modelContext) private var modelContext
@@ -198,8 +204,25 @@ struct HistoryView: View {
         #endif
     }
 
+    private func toggleSelection(for session: PokerSession) {
+        PokerTheme.hapticSelection()
+        var current = selectedSessionIDs.wrappedValue
+        if current.contains(session.id) {
+            current.remove(session.id)
+        } else {
+            current.insert(session.id)
+        }
+        selectedSessionIDs.wrappedValue = current
+    }
+
     private func sessionNavigationRow(_ session: PokerSession) -> some View {
-        Button {
+        let isSelected = selectedSessionIDs.wrappedValue.contains(session.id)
+
+        return Button {
+            if isEditing {
+                toggleSelection(for: session)
+                return
+            }
             guard sessionToDelete == nil, Date() >= suppressTapUntil else { return }
             if let onSelectSession {
                 onSelectSession(session)
@@ -207,11 +230,21 @@ struct HistoryView: View {
                 standaloneSelectedSession = session
             }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if isEditing {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+                        .contentTransition(.symbolEffect(.replace))
+                }
+
                 SessionRowView(record: session.record)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+
+                if !isEditing {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 2)
@@ -221,6 +254,7 @@ struct HistoryView: View {
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
                 .onEnded { _ in
+                    guard !isEditing else { return }
                     suppressTapUntil = Date().addingTimeInterval(0.6)
                     PokerTheme.hapticMediumImpact()
                     sessionToDelete = session
@@ -228,16 +262,18 @@ struct HistoryView: View {
         )
         #if os(macOS)
         .contextMenu {
-            Button {
-                onEditSession(session)
-            } label: {
-                Label("编辑战绩", systemImage: "pencil")
-            }
+            if !isEditing {
+                Button {
+                    onEditSession(session)
+                } label: {
+                    Label("编辑战绩", systemImage: "pencil")
+                }
 
-            Button(role: .destructive) {
-                sessionToDelete = session
-            } label: {
-                Label("删除战绩", systemImage: "trash")
+                Button(role: .destructive) {
+                    sessionToDelete = session
+                } label: {
+                    Label("删除战绩", systemImage: "trash")
+                }
             }
         }
         #endif
