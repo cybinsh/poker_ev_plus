@@ -215,116 +215,134 @@ struct SettlementDetailView: View {
         #endif
     }
 
+    // MARK: - Section Header Helper
+
+    private func moduleSection<Trailing: View, Content: View>(
+        title: String,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() },
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                Spacer(minLength: 8)
+
+                trailing()
+            }
+            .padding(.horizontal, 4)
+
+            content()
+        }
+    }
+
     // MARK: - 1. 全员积分
 
     private func playersCard() -> some View {
         let sorted = settlement.sortedPlayers
         let perHand = effectivePerHand
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
-                Text("全员积分")
-                    .font(.headline)
-
-                Spacer()
-
-                Text("\(sorted.count) 人 · 左滑删除")
-                    .font(.caption.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-
-            perHandSelectorBar(perHand: perHand)
-
-            if sorted.isEmpty {
-                Text("点击下方「新增玩家」添加第一行，直接输入名称、买入手数与带出。")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 18)
-            } else {
-                HStack(spacing: 6) {
-                    Text("名称")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("买入(手)")
-                        .frame(width: 70, alignment: .center)
-                    Text("带出")
-                        .frame(width: 72, alignment: .trailing)
-                    Text("净分")
-                        .frame(width: 58, alignment: .trailing)
-                }
-                .font(.caption2.weight(.semibold))
+        return moduleSection(title: "全员积分") {
+            Text("\(sorted.count) 人 · 左滑删除")
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .padding(.top, 2)
+        } content: {
+            VStack(alignment: .leading, spacing: 10) {
+                perHandSelectorBar(perHand: perHand)
 
-                VStack(spacing: 0) {
-                    ForEach(Array(sorted.enumerated()), id: \.element.id) { index, player in
-                        VStack(spacing: 0) {
-                            SwipeToDeleteRow(
-                                rowID: player.id,
-                                openRowID: $swipedRowID,
-                                onDelete: {
-                                    deletePlayer(player)
-                                }
-                            ) {
-                                InlineSettlementPlayerRow(
-                                    player: player,
-                                    perHandBuyIn: perHand,
-                                    profitColorScheme: preferences.profitColorScheme,
-                                    focusedField: $focusedField,
-                                    onAnyFieldFocused: {
-                                        closeSwipedRow()
-                                    },
-                                    onChangeName: { newName in
-                                        updatePlayerName(player, to: newName)
-                                    },
-                                    onChangeBuyIn: { newBuyIn in
-                                        updatePlayerBuyIn(player, to: newBuyIn)
-                                    },
-                                    onQuickAddHand: {
-                                        addOneHand(for: player)
-                                    },
-                                    onChangeCashOut: { newCashOut in
-                                        updatePlayerCashOut(player, to: newCashOut)
+                if sorted.isEmpty {
+                    Text("点击下方「新增玩家」添加第一行，直接输入名称、买入手数与带出。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 18)
+                } else {
+                    HStack(spacing: 6) {
+                        Text("名称")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("买入(手)")
+                            .frame(width: 70, alignment: .center)
+                        Text("带出")
+                            .frame(width: 72, alignment: .trailing)
+                        Text("净分")
+                            .frame(width: 58, alignment: .trailing)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(sorted.enumerated()), id: \.element.id) { index, player in
+                            VStack(spacing: 0) {
+                                SwipeToDeleteRow(
+                                    rowID: player.id,
+                                    openRowID: $swipedRowID,
+                                    onDelete: {
+                                        deletePlayer(player)
                                     }
-                                )
-                                .padding(.vertical, 6)
-                            }
+                                ) {
+                                    InlineSettlementPlayerRow(
+                                        player: player,
+                                        perHandBuyIn: perHand,
+                                        profitColorScheme: preferences.profitColorScheme,
+                                        focusedField: $focusedField,
+                                        onAnyFieldFocused: {
+                                            closeSwipedRow()
+                                        },
+                                        onChangeName: { newName in
+                                            updatePlayerName(player, to: newName)
+                                        },
+                                        onChangeBuyIn: { newBuyIn in
+                                            updatePlayerBuyIn(player, to: newBuyIn)
+                                        },
+                                        onQuickAddHand: {
+                                            addOneHand(for: player)
+                                        },
+                                        onChangeCashOut: { newCashOut in
+                                            updatePlayerCashOut(player, to: newCashOut)
+                                        }
+                                    )
+                                    .padding(.vertical, 6)
+                                }
 
-                            if index < sorted.count - 1 {
-                                Divider()
-                                    .opacity(0.5)
+                                if index < sorted.count - 1 {
+                                    Divider()
+                                        .opacity(0.5)
+                                }
                             }
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .move(edge: .top)),
+                                removal: .opacity
+                            ))
                         }
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .move(edge: .top)),
-                            removal: .opacity
-                        ))
                     }
                 }
-            }
 
-            Button {
-                appendNewPlayerRow()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                    Text("新增玩家")
-                        .font(.subheadline.weight(.semibold))
+                Button {
+                    appendNewPlayerRow()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                        Text("新增玩家")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.11))
+                    )
                 }
-                .foregroundStyle(Color.accentColor)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.11))
-                )
+                .buttonStyle(.plain)
+                .padding(.top, 4)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
+            .pokerCard(padding: 14)
         }
-        .pokerCard(padding: 14)
     }
 
     // MARK: - Top Selector: 每手
@@ -441,70 +459,65 @@ struct SettlementDetailView: View {
     // MARK: - 2. 配平助手
 
     private func reconciliationHeroCard(summary: SettlementSummary) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 8) {
-                Text("配平助手")
-                    .font(.headline)
-
-                Spacer()
-
-                Button {
-                    showEditTableSheet = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(settlement.displayTitle)
-                            .font(.caption.weight(.medium))
+        moduleSection(title: "配平助手") {
+            Button {
+                showEditTableSheet = true
+            } label: {
+                HStack(spacing: 5) {
+                    Text(settlement.displayTitle)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if !settlement.blinds.isEmpty {
+                        Text(settlement.blinds)
+                            .font(.caption2.weight(.medium))
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        if !settlement.blinds.isEmpty {
-                            Text(settlement.blinds)
-                                .font(.caption2.weight(.medium))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(PokerTheme.tertiaryBackground)
-                                )
-                        }
-                        Image(systemName: "pencil")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                            )
                     }
+                    Image(systemName: "pencil")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
             }
+            .buttonStyle(.plain)
+        } content: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 0) {
+                    summaryColumn(
+                        title: "总买入",
+                        value: PokerFormatters.plainCurrency(summary.totalBuyIn),
+                        color: .primary
+                    )
 
-            HStack(spacing: 0) {
-                summaryColumn(
-                    title: "总买入",
-                    value: PokerFormatters.plainCurrency(summary.totalBuyIn),
-                    color: .primary
-                )
+                    Divider().frame(height: 32)
 
-                Divider().frame(height: 32)
+                    summaryColumn(
+                        title: "总带出",
+                        value: PokerFormatters.plainCurrency(summary.totalCashOut),
+                        color: .primary
+                    )
 
-                summaryColumn(
-                    title: "总带出",
-                    value: PokerFormatters.plainCurrency(summary.totalCashOut),
-                    color: .primary
-                )
+                    Divider().frame(height: 32)
 
-                Divider().frame(height: 32)
+                    summaryColumn(
+                        title: discrepancyColumnTitle(summary),
+                        value: discrepancyColumnValue(summary),
+                        color: discrepancyColumnColor(summary)
+                    )
+                }
 
-                summaryColumn(
-                    title: discrepancyColumnTitle(summary),
-                    value: discrepancyColumnValue(summary),
-                    color: discrepancyColumnColor(summary)
-                )
+                Divider()
+
+                statusActionArea(summary: summary)
             }
-
-            Divider()
-
-            statusActionArea(summary: summary)
+            .pokerCard(padding: 16)
         }
-        .pokerCard(padding: 16)
     }
 
     private func summaryColumn(title: String, value: String, color: Color) -> some View {
@@ -665,61 +678,56 @@ struct SettlementDetailView: View {
         summary: SettlementSummary,
         transfers: [TransferInstruction]
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("最简结算方案")
-                        .font(.headline)
-                    Text("共 \(transfers.count) 笔玩家间划转即可完成本局结算")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Button {
-                    let text = makeShareText(records: records, summary: summary, transfers: transfers)
-                    copyToClipboard(text)
-                    PokerTheme.hapticImpact()
-                    triggerCopiedFeedback()
-                } label: {
-                    Label(copiedFeedback ? "已复制" : "复制发群", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(Color.accentColor.opacity(0.14))
-                        )
-                }
-                .buttonStyle(.plain)
+        moduleSection(title: "最简结算方案") {
+            Button {
+                let text = makeShareText(records: records, summary: summary, transfers: transfers)
+                copyToClipboard(text)
+                PokerTheme.hapticImpact()
+                triggerCopiedFeedback()
+            } label: {
+                Label(copiedFeedback ? "已复制" : "复制发群", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.accentColor.opacity(0.14))
+                    )
             }
+            .buttonStyle(.plain)
+        } content: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("共 \(transfers.count) 笔玩家间划转即可完成本局结算")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
-            VStack(spacing: 0) {
-                ForEach(Array(transfers.enumerated()), id: \.element.id) { index, transfer in
-                    HStack(spacing: 8) {
-                        Text(transfer.fromName.isEmpty ? "未命名玩家" : transfer.fromName)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: "arrow.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(transfer.toName.isEmpty ? "未命名玩家" : transfer.toName)
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(PokerFormatters.plainCurrency(transfer.amount))
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                    }
-                    .padding(.vertical, 9)
+                VStack(spacing: 0) {
+                    ForEach(Array(transfers.enumerated()), id: \.element.id) { index, transfer in
+                        HStack(spacing: 8) {
+                            Text(transfer.fromName.isEmpty ? "未命名玩家" : transfer.fromName)
+                                .font(.subheadline.weight(.semibold))
+                            Image(systemName: "arrow.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text(transfer.toName.isEmpty ? "未命名玩家" : transfer.toName)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(PokerFormatters.plainCurrency(transfer.amount))
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(.vertical, 9)
 
-                    if index < transfers.count - 1 {
-                        Divider().opacity(0.5)
+                        if index < transfers.count - 1 {
+                            Divider().opacity(0.5)
+                        }
                     }
                 }
             }
+            .pokerCard(padding: 16)
         }
-        .pokerCard(padding: 16)
     }
 
     // MARK: - 4. 保存战绩
@@ -737,45 +745,49 @@ struct SettlementDetailView: View {
             colorScheme: colorScheme
         )
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("保存战绩")
-                        .font(.headline)
-                    Text("「\(mePlayer.name.isEmpty ? "我" : mePlayer.name)」买 \(PokerFormatters.plainCurrency(record.buyIn)) · 带 \(PokerFormatters.plainCurrency(record.cashOut)) · 最终 \(PokerFormatters.signedCurrency(record.finalNet))")
-                        .font(.caption)
+        return moduleSection(title: "保存战绩") {
+            EmptyView()
+        } content: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(mePlayer.name.isEmpty ? "我" : mePlayer.name)
+                            .font(.subheadline.weight(.semibold))
+                        Text("买 \(PokerFormatters.plainCurrency(record.buyIn)) · 带 \(PokerFormatters.plainCurrency(record.cashOut)) · 最终 \(PokerFormatters.signedCurrency(record.finalNet))")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Text(PokerFormatters.signedCurrency(record.finalNet))
+                        .font(.system(.title3, design: .rounded, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(color)
                 }
 
-                Spacer()
+                Button {
+                    syncMeToPersonalLedger(mePlayer: mePlayer, summary: summary)
+                } label: {
+                    Label(
+                        alreadySynced ? "更新已保存的个人战绩" : "一键保存到个人「战绩」",
+                        systemImage: alreadySynced ? "arrow.triangle.2.circlepath" : "square.and.arrow.down"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
 
-                Text(PokerFormatters.signedCurrency(record.finalNet))
-                    .font(.system(.title3, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(color)
+                if let syncFeedback {
+                    Text(syncFeedback)
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
             }
-
-            Button {
-                syncMeToPersonalLedger(mePlayer: mePlayer, summary: summary)
-            } label: {
-                Label(
-                    alreadySynced ? "更新已保存的个人战绩" : "一键保存到个人「战绩」",
-                    systemImage: alreadySynced ? "arrow.triangle.2.circlepath" : "square.and.arrow.down"
-                )
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-            }
-            .buttonStyle(.bordered)
-
-            if let syncFeedback {
-                Text(syncFeedback)
-                    .font(.caption)
-                    .foregroundStyle(.green)
-            }
+            .pokerCard(padding: 16)
         }
-        .pokerCard(padding: 16)
     }
 
     // MARK: - Share Helpers
