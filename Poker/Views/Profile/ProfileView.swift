@@ -14,6 +14,7 @@ struct ProfileView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
+    @Environment(TipJarStore.self) private var tipJar
 
     @State private var showClearAllConfirmation: Bool = false
     @State private var showBackupImporter: Bool = false
@@ -122,9 +123,27 @@ struct ProfileView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
+                        HStack(spacing: 6) {
+                            Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+
+                            if !appLock.isDecoyMode && tipJar.tipCount > 0 {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "cup.and.saucer.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                    Text("支持者")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.orange.opacity(0.14))
+                                )
+                            }
+                        }
 
                         if !activeProfile.trimmedBio.isEmpty {
                             Text(activeProfile.trimmedBio)
@@ -273,6 +292,36 @@ struct ProfileView: View {
 
     private var supportSection: some View {
         Section {
+            NavigationLink {
+                TipJarView()
+            } label: {
+                HStack(spacing: 8) {
+                    Label {
+                        Text("打赏作者")
+                    } icon: {
+                        Image(systemName: "cup.and.saucer.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Spacer()
+                    if !appLock.isDecoyMode && tipJar.tipCount > 0 {
+                        Text("已支持 \(tipJar.tipCount) 次")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.orange.opacity(0.14))
+                            )
+                    } else {
+                        Text("请喝杯咖啡")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             NavigationLink {
                 ContactUsView(email: contactEmail)
             } label: {

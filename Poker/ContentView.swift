@@ -237,5 +237,6 @@ struct ContentView: View {
     )
         .environment(AppPreferences())
         .environment(AppLockManager())
+        .environment(TipJarStore())
         .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self], inMemory: true)
 }

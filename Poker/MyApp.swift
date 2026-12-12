@@ -51,6 +51,7 @@ struct MyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var preferences: AppPreferences
     @State private var appLock: AppLockManager
+    @State private var tipJar = TipJarStore()
     @State private var containerStore = AppModelContainerStore()
     @State private var selectedTab: AppTab = .home
     @State private var pendingCreateGameAfterUnlock: Bool = false
@@ -86,6 +87,7 @@ struct MyApp: App {
                 .id(appLock.isDecoyMode)
                 .environment(preferences)
                 .environment(appLock)
+                .environment(tipJar)
                 .modelContainer(containerStore.container(isDecoyMode: appLock.isDecoyMode))
 
                 if shouldShowPrivacyShield {
