@@ -123,23 +123,23 @@ struct SettlementDetailView: View {
                         copyToClipboard(text)
                         PokerTheme.hapticImpact()
                         triggerCopiedFeedback()
-                        showActionToast("已复制结算文字")
+                        showActionToast("已复制战绩文字")
                     } label: {
-                        Label(copiedFeedback ? "已复制文字" : "复制文字", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                        Label(copiedFeedback ? "已复制战绩文字" : "保存战绩为文字", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
                     }
 
                     Button {
                         dismissAllKeyboards()
                         generateShareImageAndPresent(records: records, summary: summary, transfers: transfers)
                     } label: {
-                        Label("生成图片", systemImage: "photo")
+                        Label("保存战绩为图片", systemImage: "photo")
                     }
 
                     Button {
                         dismissAllKeyboards()
                         saveShareImageToDevice(records: records, summary: summary, transfers: transfers)
                     } label: {
-                        Label("保存图片到手机", systemImage: "square.and.arrow.down")
+                        Label("下载战绩图片到手机", systemImage: "square.and.arrow.down")
                     }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
