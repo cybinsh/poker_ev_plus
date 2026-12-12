@@ -7,6 +7,11 @@ import UIKit
 import AppKit
 #endif
 
+private struct ShareBackupPayload: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct ProfileView: View {
     let sessions: [PokerSession]
     let settlements: [GameSettlement]
@@ -16,7 +21,7 @@ struct ProfileView: View {
     @Environment(AppLockManager.self) private var appLock
 
     @State private var showClearAllConfirmation: Bool = false
-    @State private var exportBackupURL: URL? = nil
+    @State private var shareBackupPayload: ShareBackupPayload? = nil
     @State private var showBackupImporter: Bool = false
     @State private var pendingImportArchive: PokerBackupArchive? = nil
     @State private var statusBanner: String? = nil
@@ -26,12 +31,6 @@ struct ProfileView: View {
 
     private var activeProfile: LocalUserProfile {
         appLock.isDecoyMode ? LocalUserProfile() : preferences.userProfile
-    }
-
-    private var backupRefreshToken: String {
-        let sessionStamp = sessions.map { "\($0.id.uuidString)-\($0.netProfit)-\($0.durationHours)-\($0.location)-\($0.blinds)-\($0.notes)" }.joined(separator: "|")
-        let settlementStamp = settlements.map { "\($0.id.uuidString)-\($0.players.count)-\($0.location)-\($0.blinds)-\($0.notes)" }.joined(separator: "|")
-        return "\(activeProfile.nickname)|\(activeProfile.avatar)|\(activeProfile.bio)|\(activeProfile.favoriteBlinds)||\(sessionStamp)||\(settlementStamp)"
     }
 
     var body: some View {
@@ -59,12 +58,12 @@ struct ProfileView: View {
                     statusBanner = message
                 }
             }
-            .onAppear {
-                prepareBackupExport()
+            #if os(iOS)
+            .sheet(item: $shareBackupPayload) { payload in
+                ActivityShareSheet(activityItems: [payload.url])
+                    .ignoresSafeArea()
             }
-            .onChange(of: backupRefreshToken) { _, _ in
-                prepareBackupExport()
-            }
+            #endif
             .fileImporter(
                 isPresented: $showBackupImporter,
                 allowedContentTypes: [.json],
@@ -102,7 +101,6 @@ struct ProfileView: View {
                             isDecoyMode: appLock.isDecoyMode
                         )
                         statusBanner = "已清除所有战绩、多人对局与个人档案数据。"
-                        prepareBackupExport()
                         PokerTheme.hapticImpact()
                     } catch {
                         statusBanner = "清除失败：\(error.localizedDescription)"
@@ -270,16 +268,10 @@ struct ProfileView: View {
 
     private var dataManagementSection: some View {
         Section {
-            if let backupURL = exportBackupURL {
-                ShareLink(item: backupURL) {
-                    Label("备份全部数据（JSON）", systemImage: "externaldrive.badge.icloud")
-                }
-            } else {
-                Button {
-                    prepareBackupExport()
-                } label: {
-                    Label("生成全量备份（JSON）", systemImage: "externaldrive.badge.icloud")
-                }
+            Button {
+                exportBackupOnDemand()
+            } label: {
+                Label("备份全部数据（JSON）", systemImage: "externaldrive.badge.icloud")
             }
 
             Button {
@@ -326,12 +318,28 @@ struct ProfileView: View {
 
     // MARK: - Helpers
 
-    private func prepareBackupExport() {
-        exportBackupURL = try? AppBackupService.writeTemporaryBackup(
-            profile: activeProfile,
-            sessions: sessions,
-            settlements: settlements
-        )
+    private func exportBackupOnDemand() {
+        do {
+            let url = try AppBackupService.writeTemporaryBackup(
+                profile: activeProfile,
+                sessions: sessions,
+                settlements: settlements
+            )
+            #if os(iOS)
+            shareBackupPayload = ShareBackupPayload(url: url)
+            #elseif canImport(AppKit)
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = url.lastPathComponent
+            panel.allowedContentTypes = [.json]
+            if panel.runModal() == .OK, let dest = panel.url {
+                let data = try Data(contentsOf: url)
+                try data.write(to: dest, options: .atomic)
+                statusBanner = "已保存全量备份到 \(dest.lastPathComponent)。"
+            }
+            #endif
+        } catch {
+            statusBanner = "生成备份失败：\(error.localizedDescription)"
+        }
     }
 
     private func handleBackupFileSelection(_ result: Result<[URL], Error>) {
@@ -367,13 +375,24 @@ struct ProfileView: View {
                 isDecoyMode: appLock.isDecoyMode
             )
             statusBanner = summary.message
-            prepareBackupExport()
             PokerTheme.hapticImpact()
         } catch {
             statusBanner = "恢复失败：\(error.localizedDescription)"
         }
     }
 }
+
+#if os(iOS)
+private struct ActivityShareSheet: UIViewControllerRepresentable {
+    let activityItems: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+#endif
 
 private struct ContactUsView: View {
     let email: String

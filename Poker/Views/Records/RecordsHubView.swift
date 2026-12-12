@@ -87,24 +87,27 @@ struct RecordsHubView: View {
                 .padding(.bottom, 4)
                 .background(PokerTheme.groupedBackground)
 
-                Group {
-                    switch segment {
-                    case .personal:
-                        HistoryView(
-                            sessions: sessions,
-                            onAddTap: onAddSessionTap,
-                            onEditSession: onEditSession,
-                            sortOption: $historySortOption,
-                            embeddedInHub: true
-                        )
-                    case .settlement:
-                        SettlementListContentView(
-                            settlements: settlements,
-                            onRequestNewSettlement: onRequestNewSettlement,
-                            onDuplicateSettlement: duplicateSettlement,
-                            onDeleteSettlement: deleteSettlement
-                        )
-                    }
+                ZStack {
+                    HistoryView(
+                        sessions: sessions,
+                        onAddTap: onAddSessionTap,
+                        onEditSession: onEditSession,
+                        sortOption: $historySortOption,
+                        embeddedInHub: true
+                    )
+                    .opacity(segment == .personal ? 1 : 0)
+                    .allowsHitTesting(segment == .personal)
+                    .accessibilityHidden(segment != .personal)
+
+                    SettlementListContentView(
+                        settlements: settlements,
+                        onRequestNewSettlement: onRequestNewSettlement,
+                        onDuplicateSettlement: duplicateSettlement,
+                        onDeleteSettlement: deleteSettlement
+                    )
+                    .opacity(segment == .settlement ? 1 : 0)
+                    .allowsHitTesting(segment == .settlement)
+                    .accessibilityHidden(segment != .settlement)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

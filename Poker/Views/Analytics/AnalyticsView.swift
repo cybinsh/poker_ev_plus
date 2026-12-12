@@ -9,30 +9,6 @@ struct AnalyticsView: View {
 
     @State private var timeRange: AnalyticsTimeRange = .all
 
-    private var allRecords: [SessionRecord] {
-        sessions.map(\.record)
-    }
-
-    private var scopedRecords: [SessionRecord] {
-        PokerAnalyticsEngine.filter(allRecords, timeRange: timeRange)
-    }
-
-    private var metrics: OverviewMetrics {
-        PokerAnalyticsEngine.overviewMetrics(for: scopedRecords)
-    }
-
-    private var monthlySummaries: [MonthlySummary] {
-        PokerAnalyticsEngine.monthlySummaries(for: scopedRecords, ascending: false)
-    }
-
-    private var locationSummaries: [LocationSummary] {
-        PokerAnalyticsEngine.locationSummaries(for: scopedRecords)
-    }
-
-    private var blindsSummaries: [BlindsSummary] {
-        PokerAnalyticsEngine.blindsSummaries(for: scopedRecords)
-    }
-
     private let twoColumns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
@@ -56,6 +32,9 @@ struct AnalyticsView: View {
                             action: onAddTap
                         )
                     } else {
+                        let allRecords = sessions.map(\.record)
+                        let scopedRecords = PokerAnalyticsEngine.filter(allRecords, timeRange: timeRange)
+
                         timeRangePicker
 
                         if scopedRecords.isEmpty {
@@ -64,11 +43,16 @@ struct AnalyticsView: View {
                                 subtitle: "切换至「全部」查看完整历史统计。"
                             )
                         } else {
-                            overviewHeroCard
+                            let metrics = PokerAnalyticsEngine.overviewMetrics(for: scopedRecords)
+                            let monthlySummaries = PokerAnalyticsEngine.monthlySummaries(for: scopedRecords, ascending: false)
+                            let locationSummaries = PokerAnalyticsEngine.locationSummaries(for: scopedRecords)
+                            let blindsSummaries = PokerAnalyticsEngine.blindsSummaries(for: scopedRecords)
+
+                            overviewHeroCard(metrics: metrics)
                             CumulativeProfitChartCard(records: scopedRecords)
-                            efficiencySection
-                            extremesSection
-                            advancedInsightsSection
+                            efficiencySection(metrics: metrics)
+                            extremesSection(metrics: metrics)
+                            advancedInsightsSection(metrics: metrics)
                             MonthlyProfitChartCard(summaries: monthlySummaries)
                             MonthlySummaryTableCard(summaries: monthlySummaries, totalMetrics: metrics)
                             LocationBreakdownCard(summaries: locationSummaries)
@@ -98,7 +82,7 @@ struct AnalyticsView: View {
         }
     }
 
-    private var overviewHeroCard: some View {
+    private func overviewHeroCard(metrics: OverviewMetrics) -> some View {
         let profitColor = PokerTheme.profitColor(
             for: metrics.totalProfit,
             scheme: preferences.profitColorScheme,
@@ -200,7 +184,7 @@ struct AnalyticsView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var efficiencySection: some View {
+    private func efficiencySection(metrics: OverviewMetrics) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("效率与胜率")
                 .font(.subheadline.weight(.semibold))
@@ -245,7 +229,7 @@ struct AnalyticsView: View {
         }
     }
 
-    private var extremesSection: some View {
+    private func extremesSection(metrics: OverviewMetrics) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("积分极值与均值")
                 .font(.subheadline.weight(.semibold))
@@ -288,7 +272,7 @@ struct AnalyticsView: View {
         }
     }
 
-    private var advancedInsightsSection: some View {
+    private func advancedInsightsSection(metrics: OverviewMetrics) -> some View {
         let streakSubtitle: String = {
             guard let outcome = metrics.currentStreakOutcome, metrics.currentStreakCount > 0 else {
                 return "—"

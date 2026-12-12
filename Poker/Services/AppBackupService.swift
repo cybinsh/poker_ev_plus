@@ -120,9 +120,7 @@ enum AppBackupService {
             let existingSettlements = try context.fetch(FetchDescriptor<GameSettlement>())
             let oldSettlementIDs = existingSettlements.map(\.id)
 
-            try context.delete(model: PokerSession.self)
-            try context.delete(model: SettlementPlayer.self)
-            try context.delete(model: GameSettlement.self)
+            try deleteAllStoredRecords(in: context)
 
             for dto in archive.sessions {
                 context.insert(makeSession(from: dto))
@@ -163,15 +161,40 @@ enum AppBackupService {
         preferences: AppPreferences,
         isDecoyMode: Bool
     ) throws {
-        try context.delete(model: PokerSession.self)
-        try context.delete(model: SettlementPlayer.self)
-        try context.delete(model: GameSettlement.self)
-        try context.save()
+        try deleteAllStoredRecords(in: context)
 
         if !isDecoyMode {
             SettlementDiskStore.deleteAll()
             preferences.userProfile = LocalUserProfile()
         }
+    }
+
+    /// Deletes all SwiftData objects individually instead of using batch `context.delete(model:)`,
+    /// avoiding Core Data's `OTO nullify` batch-delete failure on models with inverse relationships.
+    private static func deleteAllStoredRecords(in context: ModelContext) throws {
+        let existingSessions = try context.fetch(FetchDescriptor<PokerSession>())
+        for session in existingSessions {
+            context.delete(session)
+        }
+
+        let existingSettlements = try context.fetch(FetchDescriptor<GameSettlement>())
+        for settlement in existingSettlements {
+            let players = settlement.players
+            settlement.players.removeAll()
+            for player in players {
+                player.settlement = nil
+                context.delete(player)
+            }
+            context.delete(settlement)
+        }
+
+        let orphanedPlayers = try context.fetch(FetchDescriptor<SettlementPlayer>())
+        for player in orphanedPlayers {
+            player.settlement = nil
+            context.delete(player)
+        }
+
+        try context.save()
     }
 
     private static func makeSession(from dto: BackupSessionDTO) -> PokerSession {
