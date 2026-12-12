@@ -68,28 +68,3 @@ final class PokerSession {
         )
     }
 }
-
-extension InitialSeedData {
-    @MainActor
-    static func seedIfNeeded(context: ModelContext, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: hasSeededKey) else { return }
-        let existingCount = (try? context.fetchCount(FetchDescriptor<PokerSession>())) ?? 0
-        if existingCount == 0 {
-            for record in records {
-                context.insert(PokerSession(record: record))
-            }
-            try? context.save()
-        }
-        defaults.set(true, forKey: hasSeededKey)
-    }
-
-    @MainActor
-    static func resetToInitialData(context: ModelContext, defaults: UserDefaults = .standard) throws {
-        try context.delete(model: PokerSession.self)
-        for record in records {
-            context.insert(PokerSession(record: record))
-        }
-        try context.save()
-        defaults.set(true, forKey: hasSeededKey)
-    }
-}

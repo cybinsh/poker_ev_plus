@@ -15,9 +15,7 @@ struct ProfileView: View {
     @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
 
-    @State private var showResetConfirmation: Bool = false
     @State private var showClearAllConfirmation: Bool = false
-    @State private var exportCSVURL: URL? = nil
     @State private var exportBackupURL: URL? = nil
     @State private var showBackupImporter: Bool = false
     @State private var pendingImportArchive: PokerBackupArchive? = nil
@@ -62,10 +60,10 @@ struct ProfileView: View {
                 }
             }
             .onAppear {
-                prepareExportFiles()
+                prepareBackupExport()
             }
             .onChange(of: backupRefreshToken) { _, _ in
-                prepareExportFiles()
+                prepareBackupExport()
             }
             .fileImporter(
                 isPresented: $showBackupImporter,
@@ -95,21 +93,6 @@ struct ProfileView: View {
             } message: { archive in
                 Text("备份日期：\(PokerFormatters.fullDate(archive.exportedAt))\n包含 \(archive.sessions.count) 场个人战绩、\(archive.settlements.count) 局多人结算。")
             }
-            .alert("确认导入内置 28 条历史战绩？", isPresented: $showResetConfirmation) {
-                Button("导入", role: .destructive) {
-                    do {
-                        try InitialSeedData.resetToInitialData(context: modelContext)
-                        statusBanner = "已导入内置 28 条历史战绩。"
-                        prepareExportFiles()
-                        PokerTheme.hapticImpact()
-                    } catch {
-                        statusBanner = "导入失败：\(error.localizedDescription)"
-                    }
-                }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("当前所有个人战绩将被替换为内置的 28 场历史记录，请确认。")
-            }
             .alert("确认清除所有数据？", isPresented: $showClearAllConfirmation) {
                 Button("确认清除", role: .destructive) {
                     do {
@@ -119,7 +102,7 @@ struct ProfileView: View {
                             isDecoyMode: appLock.isDecoyMode
                         )
                         statusBanner = "已清除所有战绩、多人结算与个人档案数据。"
-                        prepareExportFiles()
+                        prepareBackupExport()
                         PokerTheme.hapticImpact()
                     } catch {
                         statusBanner = "清除失败：\(error.localizedDescription)"
@@ -273,7 +256,7 @@ struct ProfileView: View {
                 }
             } else {
                 Button {
-                    prepareExportFiles()
+                    prepareBackupExport()
                 } label: {
                     Label("生成全量备份（JSON）", systemImage: "externaldrive.badge.icloud")
                 }
@@ -283,26 +266,6 @@ struct ProfileView: View {
                 showBackupImporter = true
             } label: {
                 Label("从备份恢复数据（JSON）", systemImage: "tray.and.arrow.down")
-            }
-
-            if let csvURL = exportCSVURL {
-                ShareLink(item: csvURL) {
-                    Label("导出战绩 CSV（共 \(sessions.count) 场）", systemImage: "square.and.arrow.up")
-                }
-            } else {
-                Button {
-                    prepareExportFiles()
-                } label: {
-                    Label("生成 CSV 导出文件", systemImage: "square.and.arrow.up")
-                }
-            }
-
-            if InitialSeedData.hasBundledSeedFile && !appLock.isDecoyMode {
-                Button(role: .destructive) {
-                    showResetConfirmation = true
-                } label: {
-                    Label("导入本地 28 条历史战绩", systemImage: "arrow.counterclockwise")
-                }
             }
 
             Button(role: .destructive) {
@@ -343,8 +306,7 @@ struct ProfileView: View {
 
     // MARK: - Helpers
 
-    private func prepareExportFiles() {
-        exportCSVURL = try? CSVExporter.writeTemporaryCSV(from: sessions.map(\.record))
+    private func prepareBackupExport() {
         exportBackupURL = try? AppBackupService.writeTemporaryBackup(
             profile: activeProfile,
             sessions: sessions,
@@ -385,7 +347,7 @@ struct ProfileView: View {
                 isDecoyMode: appLock.isDecoyMode
             )
             statusBanner = summary.message
-            prepareExportFiles()
+            prepareBackupExport()
             PokerTheme.hapticImpact()
         } catch {
             statusBanner = "恢复失败：\(error.localizedDescription)"

@@ -1,6 +1,3 @@
-# Local personal poker session records (do not push to remote)
-Poker/Resources/initial_sessions.json
-
 # Xcode user-specific workspace state
 *.xcuserstate
 xcuserdata/

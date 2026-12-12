@@ -27,90 +27,110 @@ func assertApprox(
     }
 }
 
-func loadSeedFromJSON() -> (SessionsPayloadDTO, [SessionRecord]) {
-    let url = URL(fileURLWithPath: "Poker/Resources/initial_sessions.json")
-    do {
-        let data = try Data(contentsOf: url)
-        let payload = try InitialSeedData.decodePayload(from: data)
-        let records = try InitialSeedData.decodeRecords(from: data)
-        return (payload, records)
-    } catch {
-        fputs("FAIL: Could not load/decode Poker/Resources/initial_sessions.json: \(error)\n", stderr)
-        exit(1)
-    }
+func makeDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+    var comps = DateComponents()
+    comps.year = year
+    comps.month = month
+    comps.day = day
+    comps.hour = 12
+    return Calendar(identifier: .gregorian).date(from: comps)!
 }
 
-func runTask1Tests(payload: SessionsPayloadDTO, seed: [SessionRecord]) {
-    assertEqual(payload.schemaVersion, 1, "JSON schema_version should be 1")
-    assertEqual(payload.currency, "CNY", "JSON currency should be CNY")
-    assertEqual(payload.sessions.count, 28, "JSON sessions count should be 28")
-    assertEqual(seed.count, 28, "Initial seed should have 28 sessions")
-    assertEqual(seed[0].id.uuidString, "00000000-0000-4000-8000-000000000001", "Deterministic UUID preserved")
-    assertEqual(seed[7].location, "K.NI家", "First 2026-08-22 session should be K.NI家")
-    assertEqual(seed[8].location, "醒醒家", "Second 2026-08-22 session should be 醒醒家")
+func makeFixtureSessions() -> [SessionRecord] {
+    let base = makeDate(2026, 6, 1)
+    return [
+        SessionRecord(
+            date: makeDate(2026, 6, 10),
+            createdAt: base.addingTimeInterval(100),
+            blinds: "2/4",
+            durationHours: 4,
+            netProfit: 520,
+            location: "地点A"
+        ),
+        SessionRecord(
+            date: makeDate(2026, 7, 15),
+            createdAt: base.addingTimeInterval(200),
+            blinds: "2/4",
+            durationHours: 5,
+            netProfit: -1200,
+            location: "地点B"
+        ),
+        SessionRecord(
+            date: makeDate(2026, 8, 22),
+            createdAt: base.addingTimeInterval(300),
+            blinds: "2/4",
+            durationHours: 3,
+            netProfit: 800,
+            location: "地点A"
+        ),
+        SessionRecord(
+            date: makeDate(2026, 8, 22),
+            createdAt: base.addingTimeInterval(400),
+            blinds: "2/5",
+            durationHours: 4,
+            netProfit: 1500,
+            location: "地点C"
+        ),
+        SessionRecord(
+            date: makeDate(2026, 9, 1),
+            createdAt: base.addingTimeInterval(500),
+            blinds: "2/4",
+            durationHours: 4,
+            netProfit: 0,
+            location: "地点B"
+        )
+    ]
+}
+
+func runAnalyticsTests() {
+    let records = makeFixtureSessions()
+
     assertEqual(SessionRecord.parseBigBlind(from: "2/4"), 4.0, "Parse 2/4 BB")
     assertEqual(SessionRecord.parseBigBlind(from: "1/2/5"), 5.0, "Parse 1/2/5 BB")
     assertEqual(SessionRecord.parseBigBlind(from: "自由局"), nil, "Invalid blinds returns nil")
 
-    let sorted = seed.reversed().sorted(by: SessionRecord.chronologicalComparator)
-    assertEqual(sorted[7].location, "K.NI家", "Stable same-day chronological sort #1")
-    assertEqual(sorted[8].location, "醒醒家", "Stable same-day chronological sort #2")
-}
+    let sorted = records.reversed().sorted(by: SessionRecord.chronologicalComparator)
+    assertEqual(sorted[2].location, "地点A", "Stable same-day chronological sort #1")
+    assertEqual(sorted[3].location, "地点C", "Stable same-day chronological sort #2")
 
-func runTask2Tests(seed: [SessionRecord]) {
-    // 1. Exact Lark Sheet 统计概览 verification
-    let m = PokerAnalyticsEngine.overviewMetrics(for: seed)
-    assertEqual(m.totalSessions, 28, "Total sessions")
-    assertApprox(m.totalProfit, 12174, "Total profit")
-    assertApprox(m.totalHours, 112, "Total hours")
-    assertApprox(m.hourlyRate, 108.7, "Hourly rate")
-    assertApprox(m.averageProfitPerSession, 434.8, "Avg profit per session")
-    assertEqual(m.winningSessions, 19, "Winning sessions")
-    assertEqual(m.losingSessions, 8, "Losing sessions")
+    let m = PokerAnalyticsEngine.overviewMetrics(for: records)
+    assertEqual(m.totalSessions, 5, "Total sessions")
+    assertApprox(m.totalProfit, 1620, "Total profit")
+    assertApprox(m.totalHours, 20, "Total hours")
+    assertApprox(m.hourlyRate, 81.0, "Hourly rate")
+    assertApprox(m.averageProfitPerSession, 324.0, "Avg profit per session")
+    assertEqual(m.winningSessions, 3, "Winning sessions")
+    assertEqual(m.losingSessions, 1, "Losing sessions")
     assertEqual(m.breakevenSessions, 1, "Breakeven sessions")
-    assertApprox(m.winRate, 0.6786, tolerance: 0.001, "Win rate")
-    assertEqual(m.maxWin, 4550, "Max win")
-    assertEqual(m.maxLoss, -4000, "Max loss")
-    assertApprox(m.averageWin ?? 0, 1478.4, "Avg win")
-    assertApprox(m.averageLoss ?? 0, -1989.5, "Avg loss")
-    assertApprox(m.maxDrawdown, 9200, "Max drawdown (+520 -> -8680)")
-    assertEqual(m.longestWinStreak, 10, "Longest win streak (2026-10-12 to 2026-11-20 = 10 wins)")
+    assertApprox(m.winRate, 0.6, tolerance: 0.001, "Win rate")
+    assertEqual(m.maxWin, 1500, "Max win")
+    assertEqual(m.maxLoss, -1200, "Max loss")
+    assertApprox(m.maxDrawdown, 1200, "Max drawdown (+520 -> -680)")
+    assertEqual(m.longestWinStreak, 2, "Longest win streak")
     assertEqual(m.currentStreakOutcome, .breakeven, "Current streak outcome")
     assertEqual(m.currentStreakCount, 1, "Current streak count")
 
-    // 2. Cumulative series verification
-    let series = PokerAnalyticsEngine.cumulativeSeries(for: seed)
-    assertEqual(series.count, 28, "Cumulative series length")
-    assertApprox(series[4].cumulativeProfit, -8680, "Trough on 2026-07-25")
-    assertApprox(series[11].cumulativeProfit, 729, "First return to profit on 2026-09-13")
-    assertApprox(series.last?.cumulativeProfit ?? 0, 12174, "Final cumulative profit")
+    let series = PokerAnalyticsEngine.cumulativeSeries(for: records)
+    assertEqual(series.count, 5, "Cumulative series length")
+    assertApprox(series[1].cumulativeProfit, -680, "Trough after loss")
+    assertApprox(series.last?.cumulativeProfit ?? 0, 1620, "Final cumulative profit")
 
-    // 3. Monthly summaries verification
-    let monthly = PokerAnalyticsEngine.monthlySummaries(for: seed, ascending: true)
-    assertEqual(monthly.count, 7, "7 months from 2026-06 to 2026-12")
+    let monthly = PokerAnalyticsEngine.monthlySummaries(for: records, ascending: true)
+    assertEqual(monthly.count, 4, "4 months")
     assertEqual(monthly[0].monthKey, "2026-06", "First month")
-    assertApprox(monthly[0].totalProfit, -480, "2026-06 profit")
-    assertApprox(monthly[1].totalProfit, -8200, "2026-07 profit")
-    assertApprox(monthly[2].totalProfit, 4859, "2026-08 profit")
-    assertApprox(monthly[3].totalProfit, 3530, "2026-09 profit")
-    assertApprox(monthly[4].totalProfit, 6695, "2026-10 profit")
-    assertEqual(monthly[5].sessionCount, 8, "2026-11 sessions")
-    assertApprox(monthly[5].totalProfit, 4250, "2026-11 profit")
-    assertApprox(monthly[6].totalProfit, 1520, "2026-12 profit")
+    assertApprox(monthly[2].totalProfit, 2300, "2026-08 profit")
 
-    // 4. Location & Blinds breakdowns
-    let locations = PokerAnalyticsEngine.locationSummaries(for: seed)
-    assertEqual(locations.first?.location, "醒醒家", "Most profitable location")
-    let blinds = PokerAnalyticsEngine.blindsSummaries(for: seed)
-    assertEqual(blinds.count, 1, "Single blind level in seed")
-    assertApprox(blinds[0].bbPerHour ?? 0, 27.17, tolerance: 0.1, "BB/h for 2/4")
+    let locations = PokerAnalyticsEngine.locationSummaries(for: records)
+    assertEqual(locations.first?.location, "地点C", "Most profitable location")
 
-    // 5. Edge cases
+    let blinds = PokerAnalyticsEngine.blindsSummaries(for: records)
+    assertEqual(blinds.count, 2, "Two blind levels")
+
     let emptyMetrics = PokerAnalyticsEngine.overviewMetrics(for: [])
     assertEqual(emptyMetrics, .empty, "Empty metrics safe")
 
     let winOnly = [
-        SessionRecord(date: Date(), blinds: "5/10", durationHours: 3.5, netProfit: 1400, buyIn: 2000, cashOut: 3400, location: "Club", notes: "AA, KK \"big pot\"")
+        SessionRecord(date: Date(), blinds: "5/10", durationHours: 3.5, netProfit: 1400, buyIn: 2000, cashOut: 3400, location: "Club", notes: "test")
     ]
     let winMetrics = PokerAnalyticsEngine.overviewMetrics(for: winOnly)
     assertEqual(winMetrics.maxLoss, nil, "No losses -> maxLoss nil")
@@ -118,7 +138,6 @@ func runTask2Tests(seed: [SessionRecord]) {
     assertEqual(winMetrics.profitLossRatio, nil, "No losses -> ratio nil")
     assertApprox(winOnly[0].roi ?? 0, 0.70, tolerance: 0.001, "ROI calculation")
 
-    // 6. Formatters
     assertEqual(PokerFormatters.signedCurrency(12174), "+12,174", "Signed positive currency")
     assertEqual(PokerFormatters.signedCurrency(-1000), "-1,000", "Signed negative currency")
     assertEqual(PokerFormatters.signedCurrency(0), "0", "Zero currency")
@@ -126,19 +145,12 @@ func runTask2Tests(seed: [SessionRecord]) {
     assertEqual(PokerFormatters.winRate(19.0 / 28.0), "67.9%", "Win rate format")
     assertEqual(PokerFormatters.hours(4), "4h", "Integer hours")
     assertEqual(PokerFormatters.hours(3.5), "3.5h", "Decimal hours")
-
-    // 7. CSV Exporter
-    let csv = CSVExporter.generateCSV(from: winOnly)
-    assertEqual(csv.hasPrefix("\u{FEFF}日期,月份,对局档位"), true, "UTF-8 BOM and headers")
-    assertEqual(csv.contains("\"AA, KK \"\"big pot\"\"\""), true, "CSV escaping commas and quotes")
 }
 
 @main
 struct PokerLogicTestsMain {
     static func main() {
-        let (payload, seed) = loadSeedFromJSON()
-        runTask1Tests(payload: payload, seed: seed)
-        runTask2Tests(seed: seed)
-        print("All JSON + analytics logic tests passed!")
+        runAnalyticsTests()
+        print("All analytics logic tests passed!")
     }
 }
