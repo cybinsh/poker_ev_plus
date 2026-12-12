@@ -198,4 +198,18 @@ enum SettlementDiskStore {
         let url = fileURL(for: id, in: directory)
         try? FileManager.default.removeItem(at: url)
     }
+
+    static func deleteAll(in directory: URL = defaultDirectoryURL) {
+        let fm = FileManager.default
+        guard let urls = try? fm.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+        for url in urls where url.pathExtension == "json" {
+            try? fm.removeItem(at: url)
+        }
+    }
 }

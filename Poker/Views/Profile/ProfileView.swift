@@ -16,6 +16,7 @@ struct ProfileView: View {
     @Environment(AppLockManager.self) private var appLock
 
     @State private var showResetConfirmation: Bool = false
+    @State private var showClearAllConfirmation: Bool = false
     @State private var exportCSVURL: URL? = nil
     @State private var exportBackupURL: URL? = nil
     @State private var showBackupImporter: Bool = false
@@ -108,6 +109,25 @@ struct ProfileView: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("当前所有个人战绩将被替换为内置的 28 场历史记录，请确认。")
+            }
+            .alert("确认清除所有数据？", isPresented: $showClearAllConfirmation) {
+                Button("确认清除", role: .destructive) {
+                    do {
+                        try AppBackupService.clearAllData(
+                            context: modelContext,
+                            preferences: preferences,
+                            isDecoyMode: appLock.isDecoyMode
+                        )
+                        statusBanner = "已清除所有战绩、多人结算与个人档案数据。"
+                        prepareExportFiles()
+                        PokerTheme.hapticImpact()
+                    } catch {
+                        statusBanner = "清除失败：\(error.localizedDescription)"
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将清空本机 \(sessions.count) 场个人战绩、\(settlements.count) 局多人结算及个人档案（开屏密码与偏好设置不受影响）。此操作无法撤销，建议先备份 JSON。")
             }
         }
     }
@@ -283,6 +303,12 @@ struct ProfileView: View {
                 } label: {
                     Label("导入本地 28 条历史战绩", systemImage: "arrow.counterclockwise")
                 }
+            }
+
+            Button(role: .destructive) {
+                showClearAllConfirmation = true
+            } label: {
+                Label("清除所有数据", systemImage: "trash")
             }
         } header: {
             Text("数据管理")

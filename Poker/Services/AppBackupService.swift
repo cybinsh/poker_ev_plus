@@ -158,6 +158,22 @@ enum AppBackupService {
         }
     }
 
+    static func clearAllData(
+        context: ModelContext,
+        preferences: AppPreferences,
+        isDecoyMode: Bool
+    ) throws {
+        try context.delete(model: PokerSession.self)
+        try context.delete(model: SettlementPlayer.self)
+        try context.delete(model: GameSettlement.self)
+        try context.save()
+
+        if !isDecoyMode {
+            SettlementDiskStore.deleteAll()
+            preferences.userProfile = LocalUserProfile()
+        }
+    }
+
     private static func makeSession(from dto: BackupSessionDTO) -> PokerSession {
         PokerSession(
             id: dto.id,
