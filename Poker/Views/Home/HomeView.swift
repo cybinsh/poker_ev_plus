@@ -107,6 +107,8 @@ struct HomeView: View {
                     NavigationLink {
                         if item.id == "equity" {
                             EquityCalculatorView()
+                        } else if item.id == "call_fold" {
+                            CallFoldView()
                         } else {
                             FeaturePlaceholderView(
                                 title: item.title,
