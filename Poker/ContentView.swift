@@ -59,7 +59,12 @@ struct ContentView: View {
 
                 Group {
                     if isProtectedContentLocked {
-                        PasscodeLockView(isActive: selectedTab == .records)
+                        if selectedTab == .records {
+                            PasscodeLockView(isActive: true)
+                        } else {
+                            PokerTheme.groupedBackground
+                                .ignoresSafeArea()
+                        }
                     } else {
                         RecordsHubView(
                             sessions: sessions,
@@ -91,7 +96,12 @@ struct ContentView: View {
 
                 Group {
                     if isProtectedContentLocked {
-                        PasscodeLockView(isActive: selectedTab == .analytics)
+                        if selectedTab == .analytics {
+                            PasscodeLockView(isActive: true)
+                        } else {
+                            PokerTheme.groupedBackground
+                                .ignoresSafeArea()
+                        }
                     } else {
                         AnalyticsView(
                             sessions: sessions,
@@ -110,6 +120,7 @@ struct ContentView: View {
                     }
                     .tag(AppTab.profile)
             }
+            .id(isProtectedContentLocked)
 
             #if os(iOS)
             VStack {
