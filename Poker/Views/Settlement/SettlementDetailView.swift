@@ -9,7 +9,6 @@ import AppKit
 private enum InlinePlayerField: Hashable {
     case name(UUID)
     case customPerHand
-    case blinds
     case location
 }
 
@@ -50,7 +49,7 @@ struct SettlementDetailView: View {
     @State private var swipedRowID: UUID? = nil
     @State private var showCustomPerHandEditor: Bool = false
     @State private var customPerHandText: String = ""
-    @State private var blindsText: String = ""
+    @State private var showDatePicker: Bool = false
     @State private var locationText: String = ""
     @State private var didInitializeGameInfo: Bool = false
     @State private var showBalancePreview: Bool = false
@@ -92,7 +91,6 @@ struct SettlementDetailView: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             guard !didInitializeGameInfo else { return }
-            blindsText = settlement.blinds
             locationText = settlement.location
             didInitializeGameInfo = true
         }
@@ -105,7 +103,7 @@ struct SettlementDetailView: View {
             flushSaveIfNeeded()
         }
         .background(PokerTheme.groupedBackground)
-        .navigationTitle("多人对局")
+        .navigationTitle("对局详情")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -113,7 +111,7 @@ struct SettlementDetailView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("多人对局")
+                Text("对局详情")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -231,6 +229,9 @@ struct SettlementDetailView: View {
                 guard !Calendar.current.isDate(settlement.date, inSameDayAs: newDate) else { return }
                 settlement.date = newDate
                 scheduleSave()
+                withAnimation(.snappy(duration: 0.22)) {
+                    showDatePicker = false
+                }
             }
         )
 
@@ -261,7 +262,7 @@ struct SettlementDetailView: View {
             }
         } content: {
             VStack(alignment: .leading, spacing: 11) {
-                // 日期 + 开局时间与进行时长
+                // 日期（YYYY/MM/DD）+ 开局时间与进行时长
                 HStack(alignment: .center, spacing: 8) {
                     Text("日期")
                         .font(.subheadline.weight(.medium))
@@ -269,9 +270,39 @@ struct SettlementDetailView: View {
 
                     Spacer()
 
+                    Button {
+                        PokerTheme.hapticSelection()
+                        withAnimation(.snappy(duration: 0.22)) {
+                            showDatePicker.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "calendar")
+                                .font(.caption)
+                                .foregroundStyle(Color.accentColor)
+                            Text(Self.formatSlashDate(settlement.date))
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                            Image(systemName: showDatePicker ? "chevron.up" : "chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(PokerTheme.tertiaryBackground)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if showDatePicker {
                     DatePicker("", selection: dateBinding, displayedComponents: .date)
                         .labelsHidden()
-                        .datePickerStyle(.compact)
+                        .datePickerStyle(.graphical)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
                 HStack(spacing: 6) {
@@ -309,46 +340,6 @@ struct SettlementDetailView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(PokerTheme.tertiaryBackground.opacity(0.75))
                 )
-
-                Divider()
-                    .opacity(0.5)
-
-                // 档位
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text("档位")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
-
-                        Spacer()
-
-                        TextField("如 2/4", text: $blindsText)
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .monospacedDigit()
-                            .multilineTextAlignment(.trailing)
-                            .focused($focusedField, equals: .blinds)
-                            .submitLabel(.done)
-                            .frame(maxWidth: 140)
-                            .onChange(of: blindsText) { _, newValue in
-                                guard didInitializeGameInfo else { return }
-                                updateBlinds(to: newValue)
-                            }
-                    }
-
-                    if !suggestedBlinds.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(suggestedBlinds, id: \.self) { item in
-                                    let isSelected = blindsText.trimmingCharacters(in: .whitespacesAndNewlines) == item
-                                    infoChip(title: item, selected: isSelected) {
-                                        blindsText = item
-                                        updateBlinds(to: item)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
 
                 Divider()
                     .opacity(0.5)
@@ -1099,13 +1090,6 @@ struct SettlementDetailView: View {
         onSaveAndPersist(settlement)
     }
 
-    private func updateBlinds(to newValue: String) {
-        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard settlement.blinds != trimmed else { return }
-        settlement.blinds = trimmed
-        scheduleSave()
-    }
-
     private func updateLocation(to newValue: String) {
         let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard settlement.location != trimmed else { return }
@@ -1163,6 +1147,11 @@ struct SettlementDetailView: View {
 
     private static func formatOneDecimalHours(_ hours: Double) -> String {
         String(format: "%.1f", max(hours, 0))
+    }
+
+    private static func formatSlashDate(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d/%02d/%02d", components.year ?? 2026, components.month ?? 1, components.day ?? 1)
     }
 
     private static func formatTime(_ date: Date) -> String {
