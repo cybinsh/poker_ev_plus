@@ -105,7 +105,7 @@ struct QuickMathView: View {
             ("JJ见AKQ", PokerQuickMathEngine.hitAtLeastOne(targetCards: 12, drawCount: 3, deckSize: 50) * 100, false)
         ]
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("翻牌概率一览")
                     .font(.headline)
@@ -115,38 +115,34 @@ struct QuickMathView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Chart(chartItems, id: \.label) { item in
-                BarMark(
-                    x: .value("概率", item.pct),
-                    y: .value("场景", item.label)
-                )
-                .foregroundStyle(
-                    item.accent
-                        ? Color.accentColor
-                        : Color.teal.opacity(0.75)
-                )
-                .cornerRadius(5)
-                .annotation(position: .trailing, alignment: .leading, spacing: 6) {
-                    Text(String(format: "%.1f%%", item.pct))
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(item.accent ? Color.accentColor : .secondary)
-                }
-            }
-            .chartXScale(domain: 0...76)
-            .chartXAxis(.hidden)
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisValueLabel(horizontalSpacing: 8) {
-                        if let label = value.as(String.self) {
-                            Text(label)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.primary)
+            VStack(spacing: 11) {
+                ForEach(chartItems, id: \.label) { item in
+                    HStack(spacing: 10) {
+                        Text(item.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .frame(width: 64, alignment: .trailing)
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule(style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                                Capsule(style: .continuous)
+                                    .fill(item.accent ? Color.accentColor : Color.teal.opacity(0.8))
+                                    .frame(width: max(8, geo.size.width * min(item.pct / 65.0, 1.0)))
+                            }
                         }
+                        .frame(height: 10)
+
+                        Text(String(format: "%.1f%%", item.pct))
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(item.accent ? Color.accentColor : .secondary)
+                            .frame(width: 44, alignment: .trailing)
                     }
                 }
             }
-            .frame(height: 176)
         }
         .pokerCard(padding: 16)
     }
