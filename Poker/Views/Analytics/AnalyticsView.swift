@@ -65,6 +65,8 @@ struct AnalyticsView: View {
                                 subtitle: "切换至「全部」查看完整历史统计。"
                             )
                         } else {
+                            overviewHeroCard
+                            CumulativeProfitChartCard(records: scopedRecords)
                             efficiencySection
                             extremesSection
                             advancedInsightsSection
@@ -98,6 +100,108 @@ struct AnalyticsView: View {
         .onChange(of: timeRange) { _, _ in
             PokerTheme.hapticSelection()
         }
+    }
+
+    private var overviewHeroCard: some View {
+        let profitColor = PokerTheme.profitColor(
+            for: metrics.totalProfit,
+            scheme: preferences.profitColorScheme,
+            colorScheme: colorScheme
+        )
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center) {
+                Text("累计净资产")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("\(metrics.totalSessions) 场 · \(PokerFormatters.hours(metrics.totalHours))")
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(PokerTheme.tertiaryBackground)
+                    )
+            }
+
+            Text(PokerFormatters.signedCurrency(metrics.totalProfit))
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(profitColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Divider()
+
+            HStack(spacing: 0) {
+                heroMiniMetric(
+                    title: "时均净值",
+                    value: PokerFormatters.signedHourly(metrics.hourlyRate),
+                    color: PokerTheme.profitColor(
+                        for: metrics.hourlyRate,
+                        scheme: preferences.profitColorScheme,
+                        colorScheme: colorScheme
+                    )
+                )
+
+                Divider()
+                    .frame(height: 32)
+
+                heroMiniMetric(
+                    title: "胜率",
+                    value: PokerFormatters.winRate(metrics.winRate),
+                    subtitle: "\(metrics.winningSessions)胜\(metrics.losingSessions)负\(metrics.breakevenSessions > 0 ? "\(metrics.breakevenSessions)平" : "")",
+                    color: .primary
+                )
+
+                Divider()
+                    .frame(height: 32)
+
+                heroMiniMetric(
+                    title: "场均资产",
+                    value: PokerFormatters.signedCurrency(metrics.averageProfitPerSession, forceOneDecimal: true),
+                    color: PokerTheme.profitColor(
+                        for: metrics.averageProfitPerSession,
+                        scheme: preferences.profitColorScheme,
+                        colorScheme: colorScheme
+                    )
+                )
+            }
+        }
+        .pokerCard(padding: 18)
+    }
+
+    private func heroMiniMetric(
+        title: String,
+        value: String,
+        subtitle: String? = nil,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .center, spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            Text(value)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var efficiencySection: some View {
