@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -8,17 +9,31 @@ import AppKit
 
 struct ProfileView: View {
     let sessions: [PokerSession]
+    let settlements: [GameSettlement]
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
 
     @State private var showResetConfirmation: Bool = false
-    @State private var exportFileURL: URL? = nil
+    @State private var exportCSVURL: URL? = nil
+    @State private var exportBackupURL: URL? = nil
+    @State private var showBackupImporter: Bool = false
+    @State private var pendingImportArchive: PokerBackupArchive? = nil
     @State private var statusBanner: String? = nil
     @State private var passcodeSheetMode: PasscodeSheetMode? = nil
 
     private let contactEmail = "cybinsh@126.com"
+
+    private var activeProfile: LocalUserProfile {
+        appLock.isDecoyMode ? LocalUserProfile() : preferences.userProfile
+    }
+
+    private var backupRefreshToken: String {
+        let sessionStamp = sessions.map { "\($0.id.uuidString)-\($0.netProfit)-\($0.durationHours)-\($0.location)-\($0.blinds)-\($0.notes)" }.joined(separator: "|")
+        let settlementStamp = settlements.map { "\($0.id.uuidString)-\($0.players.count)-\($0.location)-\($0.blinds)-\($0.notes)" }.joined(separator: "|")
+        return "\(activeProfile.nickname)|\(activeProfile.avatar)|\(activeProfile.bio)|\(activeProfile.favoriteBlinds)||\(sessionStamp)||\(settlementStamp)"
+    }
 
     var body: some View {
         @Bindable var prefs = preferences
@@ -26,7 +41,7 @@ struct ProfileView: View {
 
         NavigationStack {
             List {
-                accountSection
+                profileSection
                 securitySection(lock: $lock)
                 preferencesSection(prefs: $prefs)
                 dataManagementSection
@@ -46,17 +61,45 @@ struct ProfileView: View {
                 }
             }
             .onAppear {
-                prepareCSVExport()
+                prepareExportFiles()
             }
-            .onChange(of: sessions.map(\.record)) { _, _ in
-                prepareCSVExport()
+            .onChange(of: backupRefreshToken) { _, _ in
+                prepareExportFiles()
+            }
+            .fileImporter(
+                isPresented: $showBackupImporter,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                handleBackupFileSelection(result)
+            }
+            .confirmationDialog(
+                "选择数据恢复方式",
+                isPresented: Binding(
+                    get: { pendingImportArchive != nil },
+                    set: { if !$0 { pendingImportArchive = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingImportArchive
+            ) { archive in
+                Button("合并导入（保留本机现有数据）") {
+                    executeRestore(archive: archive, mode: .merge)
+                }
+                Button("覆盖恢复（替换全部本机数据）", role: .destructive) {
+                    executeRestore(archive: archive, mode: .replace)
+                }
+                Button("取消", role: .cancel) {
+                    pendingImportArchive = nil
+                }
+            } message: { archive in
+                Text("备份日期：\(PokerFormatters.fullDate(archive.exportedAt))\n包含 \(archive.sessions.count) 场个人战绩、\(archive.settlements.count) 局多人结算。")
             }
             .alert("确认导入内置 28 条历史战绩？", isPresented: $showResetConfirmation) {
                 Button("导入", role: .destructive) {
                     do {
                         try InitialSeedData.resetToInitialData(context: modelContext)
                         statusBanner = "已导入内置 28 条历史战绩。"
-                        prepareCSVExport()
+                        prepareExportFiles()
                         PokerTheme.hapticImpact()
                     } catch {
                         statusBanner = "导入失败：\(error.localizedDescription)"
@@ -69,43 +112,63 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 1. 账号
+    // MARK: - 1. 个人档案
 
-    private var accountSection: some View {
+    private var profileSection: some View {
         Section {
             NavigationLink {
-                FeaturePlaceholderView(
-                    title: "登录 / 注册",
-                    subtitle: "登录后可同步个人战绩与多端数据。",
-                    systemImage: "person.crop.circle.fill",
-                    tint: .accentColor
+                LocalProfileEditorView(
+                    sessionCount: sessions.count,
+                    settlementCount: settlements.count
                 )
             } label: {
                 HStack(spacing: 14) {
                     ZStack {
                         Circle()
                             .fill(Color.accentColor.opacity(0.14))
-                            .frame(width: 52, height: 52)
+                            .frame(width: 54, height: 54)
 
-                        Image(systemName: "person.fill")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                        Text(activeProfile.avatar)
+                            .font(.system(size: 28))
                     }
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("点击登录")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
 
-                        Text("登录后同步云端战绩与偏好设置")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            if !activeProfile.trimmedFavoriteBlinds.isEmpty {
+                                Text(activeProfile.trimmedFavoriteBlinds)
+                                    .font(.caption2.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(Color.accentColor.opacity(0.12))
+                                    )
+                            }
+                        }
+
+                        if !activeProfile.trimmedBio.isEmpty {
+                            Text(activeProfile.trimmedBio)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("本机档案 · 个人战绩 \(sessions.count) 场 · 多人结算 \(settlements.count) 局")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding(.vertical, 6)
             }
         } header: {
-            Text("账号")
+            Text("个人档案")
         }
     }
 
@@ -184,13 +247,31 @@ struct ProfileView: View {
 
     private var dataManagementSection: some View {
         Section {
-            if let url = exportFileURL {
-                ShareLink(item: url) {
+            if let backupURL = exportBackupURL {
+                ShareLink(item: backupURL) {
+                    Label("备份全部数据（JSON）", systemImage: "externaldrive.badge.icloud")
+                }
+            } else {
+                Button {
+                    prepareExportFiles()
+                } label: {
+                    Label("生成全量备份（JSON）", systemImage: "externaldrive.badge.icloud")
+                }
+            }
+
+            Button {
+                showBackupImporter = true
+            } label: {
+                Label("从备份恢复数据（JSON）", systemImage: "tray.and.arrow.down")
+            }
+
+            if let csvURL = exportCSVURL {
+                ShareLink(item: csvURL) {
                     Label("导出战绩 CSV（共 \(sessions.count) 场）", systemImage: "square.and.arrow.up")
                 }
             } else {
                 Button {
-                    prepareCSVExport()
+                    prepareExportFiles()
                 } label: {
                     Label("生成 CSV 导出文件", systemImage: "square.and.arrow.up")
                 }
@@ -209,7 +290,7 @@ struct ProfileView: View {
             if let statusBanner {
                 Text(statusBanner)
             } else {
-                Text("所有对局战绩与多人结算数据均安全保存在本机，可随时导出 CSV 备份。")
+                Text("所有数据均保存在本机。JSON 备份包含个人档案、全部战绩与多人结算，可用于离线防丢与换机无损迁移。")
             }
         }
     }
@@ -236,8 +317,53 @@ struct ProfileView: View {
 
     // MARK: - Helpers
 
-    private func prepareCSVExport() {
-        exportFileURL = try? CSVExporter.writeTemporaryCSV(from: sessions.map(\.record))
+    private func prepareExportFiles() {
+        exportCSVURL = try? CSVExporter.writeTemporaryCSV(from: sessions.map(\.record))
+        exportBackupURL = try? AppBackupService.writeTemporaryBackup(
+            profile: activeProfile,
+            sessions: sessions,
+            settlements: settlements
+        )
+    }
+
+    private func handleBackupFileSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer {
+                if didAccess {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            do {
+                let data = try Data(contentsOf: url)
+                let archive = try AppBackupCodec.decode(data)
+                pendingImportArchive = archive
+            } catch {
+                statusBanner = "读取备份失败：\(error.localizedDescription)"
+            }
+        case .failure(let error):
+            statusBanner = "选择文件失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func executeRestore(archive: PokerBackupArchive, mode: BackupRestoreMode) {
+        pendingImportArchive = nil
+        do {
+            let summary = try AppBackupService.restore(
+                archive: archive,
+                mode: mode,
+                context: modelContext,
+                preferences: preferences,
+                isDecoyMode: appLock.isDecoyMode
+            )
+            statusBanner = summary.message
+            prepareExportFiles()
+            PokerTheme.hapticImpact()
+        } catch {
+            statusBanner = "恢复失败：\(error.localizedDescription)"
+        }
     }
 }
 

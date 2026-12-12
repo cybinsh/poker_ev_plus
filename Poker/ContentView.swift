@@ -95,7 +95,7 @@ struct ContentView: View {
                 }
                 .tag(AppTab.analytics)
 
-                ProfileView(sessions: sessions)
+                ProfileView(sessions: sessions, settlements: settlements)
                     .tabItem {
                         Label("我的", systemImage: "person")
                     }

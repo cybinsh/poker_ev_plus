@@ -42,6 +42,7 @@ enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable, Sendable {
 @Observable
 final class AppPreferences {
     private enum Keys {
+        static let localUserProfile = "poker.localUserProfile"
         static let appearanceMode = "poker.appearanceMode"
         static let profitColorScheme = "poker.profitColorScheme"
         static let defaultEntryMode = "poker.defaultEntryMode"
@@ -50,6 +51,14 @@ final class AppPreferences {
     }
 
     private let defaults: UserDefaults
+
+    var userProfile: LocalUserProfile {
+        didSet {
+            if let encoded = try? JSONEncoder().encode(userProfile) {
+                defaults.set(encoded, forKey: Keys.localUserProfile)
+            }
+        }
+    }
 
     var appearanceMode: AppAppearanceMode {
         didSet {
@@ -76,6 +85,13 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+
+        if let data = defaults.data(forKey: Keys.localUserProfile),
+           let decoded = try? JSONDecoder().decode(LocalUserProfile.self, from: data) {
+            self.userProfile = decoded
+        } else {
+            self.userProfile = LocalUserProfile()
+        }
 
         if let raw = defaults.string(forKey: Keys.appearanceMode),
            let mode = AppAppearanceMode(rawValue: raw) {

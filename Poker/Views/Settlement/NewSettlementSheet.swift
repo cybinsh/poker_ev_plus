@@ -23,6 +23,11 @@ struct NewSettlementSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AppPreferences.self) private var preferences
+    @Environment(AppLockManager.self) private var appLock
+
+    private var defaultMeDisplayName: String {
+        appLock.isDecoyMode ? "我" : preferences.userProfile.settlementDisplayName
+    }
 
     @State private var date: Date = Date()
     @State private var location: String = ""
@@ -170,7 +175,7 @@ struct NewSettlementSheet: View {
                         } else if !allCandidates.isEmpty {
                             initialPlayers = allCandidates.filter { selectedPlayerNames.contains($0.name) }
                         } else if includeDefaultMeWhenNoHistory {
-                            initialPlayers = [SelectablePlayerCandidate(name: "我", isMe: true)]
+                            initialPlayers = [SelectablePlayerCandidate(name: defaultMeDisplayName, isMe: true)]
                         } else {
                             initialPlayers = []
                         }
@@ -212,7 +217,7 @@ struct NewSettlementSheet: View {
     private var quickPickPlayersSection: some View {
         if allCandidates.isEmpty {
             Section("初始参局玩家") {
-                Toggle("自动把「我」加入本局（默认配平）", isOn: $includeDefaultMeWhenNoHistory)
+                Toggle("自动把「\(defaultMeDisplayName)」加入本局（默认配平）", isOn: $includeDefaultMeWhenNoHistory)
             }
         } else {
             Section {
