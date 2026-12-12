@@ -55,7 +55,14 @@ struct RecordsHubView: View {
         NavigationStack(path: $navigationPath) {
             VStack(spacing: 0) {
                 VStack(spacing: 12) {
-                    Picker("战绩分类", selection: $segment) {
+                    Picker("战绩分类", selection: Binding(
+                        get: { segment },
+                        set: { newValue in
+                            withAnimation(.snappy(duration: 0.24)) {
+                                segment = newValue
+                            }
+                        }
+                    )) {
                         ForEach(RecordsSegment.allCases) { item in
                             Text(item.rawValue).tag(item)
                         }
@@ -93,7 +100,46 @@ struct RecordsHubView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 4)
                 .background(PokerTheme.groupedBackground)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 28, coordinateSpace: .local)
+                        .onEnded { value in
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            guard abs(dx) > abs(dy) * 1.4, abs(dx) > 36 else { return }
+                            if dx < 0 && segment == .personal {
+                                withAnimation(.snappy(duration: 0.24)) {
+                                    segment = .settlement
+                                }
+                            } else if dx > 0 && segment == .settlement {
+                                withAnimation(.snappy(duration: 0.24)) {
+                                    segment = .personal
+                                }
+                            }
+                        }
+                )
 
+                #if os(iOS)
+                TabView(selection: $segment) {
+                    HistoryView(
+                        sessions: sessions,
+                        onAddTap: onAddSessionTap,
+                        onEditSession: onEditSession,
+                        sortOption: $historySortOption,
+                        embeddedInHub: true
+                    )
+                    .tag(RecordsSegment.personal)
+
+                    SettlementListContentView(
+                        settlements: visibleSettlements,
+                        onRequestNewSettlement: onRequestNewSettlement,
+                        onDuplicateSettlement: duplicateSettlement,
+                        onDeleteSettlement: deleteSettlement
+                    )
+                    .tag(RecordsSegment.settlement)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #else
                 ZStack {
                     HistoryView(
                         sessions: sessions,
@@ -117,6 +163,7 @@ struct RecordsHubView: View {
                     .accessibilityHidden(segment != .settlement)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #endif
             }
             .background(PokerTheme.groupedBackground)
             .pokerPageNavigationBar(title: "战绩") {
