@@ -8,7 +8,7 @@ private struct PotCurvePoint: Identifiable {
 }
 
 struct QuickMathView: View {
-    @State private var selectedCategory: QuickMathCategory = .flopHits
+    @State private var selectedCategory: QuickMathCategory = .matchups
     @State private var selectedOuts: Int = 9
     @State private var potAmountText: String = "200"
     @State private var betAmountText: String = "100"

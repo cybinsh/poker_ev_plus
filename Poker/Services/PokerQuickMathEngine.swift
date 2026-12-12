@@ -3,9 +3,9 @@ import Foundation
 // MARK: - Quick Math Data Models
 
 enum QuickMathCategory: String, CaseIterable, Identifiable, Sendable {
+    case matchups = "经典对决"
     case flopHits = "成牌概率"
     case draws = "听牌补牌"
-    case matchups = "经典对决"
     case potOdds = "底池赔率"
 
     var id: String { rawValue }
