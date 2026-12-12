@@ -505,6 +505,115 @@ struct QuickMathView: View {
         )
         let currentMultiplier = min(max(parsedBet / parsedPot, 0.2), 2.0)
 
+        // Pot Sizing -> Breakeven Equity Curve
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("下注尺度 → 所需胜率")
+                    .font(.headline)
+                Spacer()
+                Text("16.7% ~ 40%")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            Chart {
+                ForEach(potCurveData) { point in
+                    AreaMark(
+                        x: .value("尺度", point.multiplier),
+                        yStart: .value("起点", 10),
+                        yEnd: .value("胜率", point.requiredEquity)
+                    )
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color.accentColor.opacity(0.22), Color.accentColor.opacity(0.02)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .interpolationMethod(.catmullRom)
+
+                    LineMark(
+                        x: .value("尺度", point.multiplier),
+                        y: .value("胜率", point.requiredEquity)
+                    )
+                    .foregroundStyle(Color.accentColor)
+                    .lineStyle(StrokeStyle(lineWidth: 2.2))
+                    .interpolationMethod(.catmullRom)
+                }
+
+                PointMark(
+                    x: .value("当前", currentMultiplier),
+                    y: .value("胜率", calc.requiredEquity * 100)
+                )
+                .foregroundStyle(.orange)
+                .symbolSize(56)
+            }
+            .chartXScale(domain: 0.2...2.0)
+            .chartYScale(domain: 10...45)
+            .chartXAxis {
+                AxisMarks(values: [0.33, 0.5, 0.75, 1.0, 1.5, 2.0]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text(v == 0.33 ? "1/3" : (v == 0.5 ? "1/2" : (v == 1.0 ? "1x" : String(format: "%.1fx", v))))
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [15, 25, 35, 45]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.14))
+                    AxisValueLabel {
+                        if let v = value.as(Int.self) {
+                            Text("\(v)%")
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .frame(height: 146)
+        }
+        .pokerCard(padding: 16)
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("尺度速查")
+                .font(.headline)
+
+            VStack(spacing: 0) {
+                let benchmarks = PokerQuickMathEngine.potSizingBenchmarks
+                ForEach(Array(benchmarks.enumerated()), id: \.element.label) { index, item in
+                    let res = PokerQuickMathEngine.calculatePotOdds(potBeforeBet: 100, betAmount: 100 * item.multiplier)
+                    HStack {
+                        Text(item.label)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 78, alignment: .leading)
+
+                        Text(String(format: "%.1f : 1", res.oddsToOne))
+                            .font(.system(.caption, design: .rounded, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Text(formatPercent(res.requiredEquity))
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(.vertical, 8)
+
+                    if index < benchmarks.count - 1 {
+                        Divider().opacity(0.45)
+                    }
+                }
+            }
+        }
+        .pokerCard(padding: 16)
+
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("跟注赔率速算")
@@ -628,115 +737,6 @@ struct QuickMathView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(PokerTheme.tertiaryBackground)
             )
-        }
-        .pokerCard(padding: 16)
-
-        // Pot Sizing -> Breakeven Equity Curve
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("下注尺度 → 所需胜率")
-                    .font(.headline)
-                Spacer()
-                Text("16.7% ~ 40%")
-                    .font(.caption2.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-
-            Chart {
-                ForEach(potCurveData) { point in
-                    AreaMark(
-                        x: .value("尺度", point.multiplier),
-                        yStart: .value("起点", 10),
-                        yEnd: .value("胜率", point.requiredEquity)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color.accentColor.opacity(0.22), Color.accentColor.opacity(0.02)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .interpolationMethod(.catmullRom)
-
-                    LineMark(
-                        x: .value("尺度", point.multiplier),
-                        y: .value("胜率", point.requiredEquity)
-                    )
-                    .foregroundStyle(Color.accentColor)
-                    .lineStyle(StrokeStyle(lineWidth: 2.2))
-                    .interpolationMethod(.catmullRom)
-                }
-
-                PointMark(
-                    x: .value("当前", currentMultiplier),
-                    y: .value("胜率", calc.requiredEquity * 100)
-                )
-                .foregroundStyle(.orange)
-                .symbolSize(56)
-            }
-            .chartXScale(domain: 0.2...2.0)
-            .chartYScale(domain: 10...45)
-            .chartXAxis {
-                AxisMarks(values: [0.33, 0.5, 0.75, 1.0, 1.5, 2.0]) { value in
-                    AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
-                    AxisValueLabel {
-                        if let v = value.as(Double.self) {
-                            Text(v == 0.33 ? "1/3" : (v == 0.5 ? "1/2" : (v == 1.0 ? "1x" : String(format: "%.1fx", v))))
-                                .font(.caption2)
-                                .monospacedDigit()
-                        }
-                    }
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading, values: [15, 25, 35, 45]) { value in
-                    AxisGridLine().foregroundStyle(.secondary.opacity(0.14))
-                    AxisValueLabel {
-                        if let v = value.as(Int.self) {
-                            Text("\(v)%")
-                                .font(.caption2)
-                                .monospacedDigit()
-                        }
-                    }
-                }
-            }
-            .frame(height: 146)
-        }
-        .pokerCard(padding: 16)
-
-        VStack(alignment: .leading, spacing: 10) {
-            Text("尺度速查")
-                .font(.headline)
-
-            VStack(spacing: 0) {
-                let benchmarks = PokerQuickMathEngine.potSizingBenchmarks
-                ForEach(Array(benchmarks.enumerated()), id: \.element.label) { index, item in
-                    let res = PokerQuickMathEngine.calculatePotOdds(potBeforeBet: 100, betAmount: 100 * item.multiplier)
-                    HStack {
-                        Text(item.label)
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 78, alignment: .leading)
-
-                        Text(String(format: "%.1f : 1", res.oddsToOne))
-                            .font(.system(.caption, design: .rounded, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-
-                        Spacer()
-
-                        Text(formatPercent(res.requiredEquity))
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .padding(.vertical, 8)
-
-                    if index < benchmarks.count - 1 {
-                        Divider().opacity(0.45)
-                    }
-                }
-            }
         }
         .pokerCard(padding: 16)
     }
