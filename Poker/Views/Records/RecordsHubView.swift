@@ -218,7 +218,6 @@ struct RecordsHubView: View {
             location: source.location,
             blinds: source.blinds,
             defaultBuyIn: source.defaultBuyIn,
-            chipScaleDivisor: source.effectiveScaleDivisor,
             durationHours: source.durationHours,
             initialPlayers: candidates,
             context: modelContext,

@@ -8,11 +8,15 @@ import AppKit
 
 private enum InlinePlayerField: Hashable {
     case name(UUID)
-    case buyInHands(UUID)
-    case cashOut(UUID)
     case customPerHand
-    case customScaleDivisor
 }
+
+#if canImport(UIKit)
+private struct ActivitySharePayload: Identifiable {
+    let id = UUID()
+    let items: [Any]
+}
+#endif
 
 struct SettlementDetailView: View {
     let settlement: GameSettlement
@@ -33,22 +37,22 @@ struct SettlementDetailView: View {
     @State private var swipedRowID: UUID? = nil
     @State private var showCustomPerHandEditor: Bool = false
     @State private var customPerHandText: String = ""
-    @State private var showCustomScaleEditor: Bool = false
-    @State private var customScaleText: String = ""
     @State private var showEditTableSheet: Bool = false
     @State private var showBalancePreview: Bool = false
-    @State private var showDeleteTableAlert: Bool = false
+    @State private var showShareImageSheet: Bool = false
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
     @State private var pendingSaveTask: Task<Void, Never>? = nil
     @State private var hasPendingChanges: Bool = false
+    #if canImport(UIKit)
+    @State private var textSharePayload: ActivitySharePayload? = nil
+    @State private var renderedShareImage: UIImage? = nil
+    #elseif canImport(AppKit)
+    @State private var renderedShareImage: NSImage? = nil
+    #endif
 
     private var effectivePerHand: Double {
         settlement.defaultBuyIn > 0 ? settlement.defaultBuyIn : 400
-    }
-
-    private var effectiveScaleDivisor: Double {
-        settlement.effectiveScaleDivisor
     }
 
     var body: some View {
@@ -75,9 +79,7 @@ struct SettlementDetailView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: focusedField) { _, newValue in
             if newValue != nil && swipedRowID != nil {
-                withAnimation(.snappy(duration: 0.2)) {
-                    swipedRowID = nil
-                }
+                closeSwipedRow()
             }
         }
         .onDisappear {
@@ -106,12 +108,42 @@ struct SettlementDetailView: View {
                 }
                 .accessibilityLabel("编辑对局信息")
 
-                Button(role: .destructive) {
-                    showDeleteTableAlert = true
+                Menu {
+                    #if canImport(UIKit)
+                    Button {
+                        let text = makeShareText(records: records, summary: summary, transfers: transfers)
+                        dismissAllKeyboards()
+                        textSharePayload = ActivitySharePayload(items: [text])
+                    } label: {
+                        Label("分享文字", systemImage: "doc.text")
+                    }
+                    #else
+                    ShareLink(item: makeShareText(records: records, summary: summary, transfers: transfers)) {
+                        Label("分享文字", systemImage: "doc.text")
+                    }
+                    #endif
+
+                    Button {
+                        dismissAllKeyboards()
+                        generateShareImageAndPresent(records: records, summary: summary, transfers: transfers)
+                    } label: {
+                        Label("生成图片分享", systemImage: "photo")
+                    }
+
+                    Divider()
+
+                    Button {
+                        let text = makeShareText(records: records, summary: summary, transfers: transfers)
+                        copyToClipboard(text)
+                        PokerTheme.hapticImpact()
+                        triggerCopiedFeedback()
+                    } label: {
+                        Label(copiedFeedback ? "已复制文字" : "复制文字", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                    }
                 } label: {
-                    Image(systemName: "trash")
+                    Image(systemName: "square.and.arrow.up")
                 }
-                .accessibilityLabel("删除本局结算")
+                .accessibilityLabel("分享本局结算")
             }
 
             #if os(iOS)
@@ -120,8 +152,6 @@ struct SettlementDetailView: View {
                 Button("完成") {
                     if focusedField == .customPerHand {
                         commitCustomPerHand()
-                    } else if focusedField == .customScaleDivisor {
-                        commitCustomScaleDivisor()
                     } else {
                         focusedField = nil
                     }
@@ -157,14 +187,17 @@ struct SettlementDetailView: View {
                 applyProposal(proposal)
             }
         }
-        .alert("确认删除这场对局结算？", isPresented: $showDeleteTableAlert) {
-            Button("删除", role: .destructive) {
-                onDeleteSettlement(settlement)
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("\(settlement.displayTitle) 的结算记录和本地存档文件将被删除，无法撤销。")
+        .sheet(isPresented: $showShareImageSheet) {
+            SettlementShareImagePreviewSheet(
+                title: settlement.displayTitle,
+                image: renderedShareImage
+            )
         }
+        #if canImport(UIKit)
+        .sheet(item: $textSharePayload) { payload in
+            ActivityShareSheet(items: payload.items)
+        }
+        #endif
     }
 
     private var toolbarTrailingPlacement: ToolbarItemPlacement {
@@ -175,12 +208,11 @@ struct SettlementDetailView: View {
         #endif
     }
 
-    // MARK: - 1. Players Inline Table Card (Top)
+    // MARK: - 1. 全员积分
 
     private func playersCard() -> some View {
         let sorted = settlement.sortedPlayers
         let perHand = effectivePerHand
-        let divisor = effectiveScaleDivisor
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
@@ -195,7 +227,7 @@ struct SettlementDetailView: View {
                     .foregroundStyle(.secondary)
             }
 
-            tableRulesSelectorBar(perHand: perHand, divisor: divisor)
+            perHandSelectorBar(perHand: perHand)
 
             if sorted.isEmpty {
                 Text("点击下方「新增玩家」添加第一行，直接输入名称、买入手数与带出。")
@@ -204,14 +236,13 @@ struct SettlementDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 18)
             } else {
-                // Column Headers (no trailing delete column)
                 HStack(spacing: 6) {
                     Text("名称")
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text("买入(手)")
-                        .frame(width: 96, alignment: .center)
+                        .frame(width: 70, alignment: .center)
                     Text("带出")
-                        .frame(width: 68, alignment: .trailing)
+                        .frame(width: 72, alignment: .trailing)
                     Text("净分")
                         .frame(width: 58, alignment: .trailing)
                 }
@@ -232,9 +263,11 @@ struct SettlementDetailView: View {
                                 InlineSettlementPlayerRow(
                                     player: player,
                                     perHandBuyIn: perHand,
-                                    scaleDivisor: divisor,
                                     profitColorScheme: preferences.profitColorScheme,
                                     focusedField: $focusedField,
+                                    onAnyFieldFocused: {
+                                        closeSwipedRow()
+                                    },
                                     onChangeName: { newName in
                                         updatePlayerName(player, to: newName)
                                     },
@@ -287,24 +320,18 @@ struct SettlementDetailView: View {
         .pokerCard(padding: 14)
     }
 
-    // MARK: - Top Selector: 每手 & 放大器
+    // MARK: - Top Selector: 每手
 
-    private func tableRulesSelectorBar(perHand: Double, divisor: Double) -> some View {
+    private func perHandSelectorBar(perHand: Double) -> some View {
         let isPerHand200 = abs(perHand - 200) < 0.001
         let isPerHand400 = abs(perHand - 400) < 0.001
         let isCustomPerHand = !isPerHand200 && !isPerHand400
 
-        let isScale1 = abs(divisor - 1) < 0.001
-        let isScale10 = abs(divisor - 10) < 0.001
-        let isCustomScale = !isScale1 && !isScale10
-
         return VStack(spacing: 8) {
-            // Row 1: 每手 200 / 400 / 自定义
             HStack(spacing: 6) {
                 Text("每手")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 40, alignment: .leading)
 
                 selectorChip(title: "200", selected: isPerHand200 && !showCustomPerHandEditor) {
                     showCustomPerHandEditor = false
@@ -323,7 +350,6 @@ struct SettlementDetailView: View {
                     selected: isCustomPerHand || showCustomPerHandEditor
                 ) {
                     withAnimation(.snappy(duration: 0.2)) {
-                        showCustomScaleEditor = false
                         showCustomPerHandEditor.toggle()
                     }
                     if showCustomPerHandEditor {
@@ -372,86 +398,9 @@ struct SettlementDetailView: View {
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-
-            Divider()
-                .opacity(0.45)
-
-            // Row 2: 放大器 1 / 1/10 / 1/自定义
-            HStack(spacing: 6) {
-                Text("放大器")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, alignment: .leading)
-
-                selectorChip(title: "1", selected: isScale1 && !showCustomScaleEditor) {
-                    showCustomScaleEditor = false
-                    if focusedField == .customScaleDivisor { focusedField = nil }
-                    updateChipScaleDivisor(to: 1)
-                }
-
-                selectorChip(title: "1/10", selected: isScale10 && !showCustomScaleEditor) {
-                    showCustomScaleEditor = false
-                    if focusedField == .customScaleDivisor { focusedField = nil }
-                    updateChipScaleDivisor(to: 10)
-                }
-
-                selectorChip(
-                    title: isCustomScale ? "1/\(PokerFormatters.plainCurrency(divisor))" : "1/自定义",
-                    selected: isCustomScale || showCustomScaleEditor
-                ) {
-                    withAnimation(.snappy(duration: 0.2)) {
-                        showCustomPerHandEditor = false
-                        showCustomScaleEditor.toggle()
-                    }
-                    if showCustomScaleEditor {
-                        customScaleText = Self.formatEditableNumber(isCustomScale ? divisor : 10)
-                        focusedField = .customScaleDivisor
-                    } else if focusedField == .customScaleDivisor {
-                        focusedField = nil
-                    }
-                }
-
-                Spacer(minLength: 0)
-            }
-
-            if showCustomScaleEditor {
-                HStack(spacing: 8) {
-                    Text("换算比例  1 /")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-
-                    TextField("例如 5 或 20", text: $customScaleText)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .monospacedDigit()
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                        .focused($focusedField, equals: .customScaleDivisor)
-                        .submitLabel(.done)
-                        .onSubmit { commitCustomScaleDivisor() }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(PokerTheme.cardBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1)
-                                )
-                        )
-
-                    Button("确定") {
-                        commitCustomScaleDivisor()
-                    }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(PokerTheme.tertiaryBackground.opacity(0.75))
@@ -482,18 +431,24 @@ struct SettlementDetailView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 2. Reconciliation Hero Card
+    // MARK: - 2. 配平助手
 
     private func reconciliationHeroCard(summary: SettlementSummary) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("配平助手")
+                    .font(.headline)
+
+                Spacer()
+
                 Button {
                     showEditTableSheet = true
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Text(settlement.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         if !settlement.blinds.isEmpty {
                             Text(settlement.blinds)
                                 .font(.caption2.weight(.medium))
@@ -506,36 +461,17 @@ struct SettlementDetailView: View {
                                         .fill(PokerTheme.tertiaryBackground)
                                 )
                         }
-                        if settlement.hasChipScaling {
-                            Text("换算 \(settlement.chipScaleLabel)")
-                                .font(.caption2.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.accentColor)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(Color.accentColor.opacity(0.12))
-                                )
-                        }
                         Image(systemName: "pencil")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
                 .buttonStyle(.plain)
-
-                Spacer()
-
-                Text("\(summary.playerCount) 人")
-                    .font(.caption.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 0) {
                 summaryColumn(
-                    title: settlement.hasChipScaling ? "总买入(折算)" : "总买入",
+                    title: "总买入",
                     value: PokerFormatters.plainCurrency(summary.totalBuyIn),
                     color: .primary
                 )
@@ -543,7 +479,7 @@ struct SettlementDetailView: View {
                 Divider().frame(height: 32)
 
                 summaryColumn(
-                    title: settlement.hasChipScaling ? "总带出(折算)" : "总带出",
+                    title: "总带出",
                     value: PokerFormatters.plainCurrency(summary.totalCashOut),
                     color: .primary
                 )
@@ -561,7 +497,7 @@ struct SettlementDetailView: View {
 
             statusActionArea(summary: summary)
         }
-        .pokerCard(padding: 18)
+        .pokerCard(padding: 16)
     }
 
     private func summaryColumn(title: String, value: String, color: Color) -> some View {
@@ -715,7 +651,7 @@ struct SettlementDetailView: View {
         }
     }
 
-    // MARK: - 3. Transfers & Share Card
+    // MARK: - 3. 最简结算方案
 
     private func transfersCard(
         records: [SettlementPlayerRecord],
@@ -735,22 +671,10 @@ struct SettlementDetailView: View {
                 Spacer()
 
                 Button {
-                    let text = SettlementEngine.formatShareText(
-                        date: settlement.date,
-                        location: settlement.location,
-                        blinds: settlement.blinds,
-                        chipScaleDivisor: effectiveScaleDivisor,
-                        players: records,
-                        summary: summary,
-                        transfers: transfers
-                    )
+                    let text = makeShareText(records: records, summary: summary, transfers: transfers)
                     copyToClipboard(text)
                     PokerTheme.hapticImpact()
-                    copiedFeedback = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(2))
-                        copiedFeedback = false
-                    }
+                    triggerCopiedFeedback()
                 } label: {
                     Label(copiedFeedback ? "已复制" : "复制发群", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
                         .font(.caption.weight(.semibold))
@@ -788,16 +712,16 @@ struct SettlementDetailView: View {
                 }
             }
         }
-        .pokerCard()
+        .pokerCard(padding: 16)
     }
 
-    // MARK: - 4. Sync My Session Card
+    // MARK: - 4. 保存战绩
 
     private func syncMySessionCard(
         mePlayer: SettlementPlayer,
         summary: SettlementSummary
     ) -> some View {
-        let record = mePlayer.scaledRecord(divisor: effectiveScaleDivisor)
+        let record = mePlayer.record
         let alreadySynced = settlement.syncedSessionID != nil
             && sessions.contains(where: { $0.id == settlement.syncedSessionID })
         let color = PokerTheme.profitColor(
@@ -809,7 +733,7 @@ struct SettlementDetailView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("同步到我的个人战绩")
+                    Text("保存战绩")
                         .font(.headline)
                     Text("「\(mePlayer.name.isEmpty ? "我" : mePlayer.name)」买 \(PokerFormatters.plainCurrency(record.buyIn)) · 带 \(PokerFormatters.plainCurrency(record.cashOut)) · 最终 \(PokerFormatters.signedCurrency(record.finalNet))")
                         .font(.caption)
@@ -829,7 +753,7 @@ struct SettlementDetailView: View {
                 syncMeToPersonalLedger(mePlayer: mePlayer, summary: summary)
             } label: {
                 Label(
-                    alreadySynced ? "更新已同步的个人战绩" : "一键写入个人「战绩」",
+                    alreadySynced ? "更新已保存的个人战绩" : "一键保存到个人「战绩」",
                     systemImage: alreadySynced ? "arrow.triangle.2.circlepath" : "square.and.arrow.down"
                 )
                 .font(.subheadline.weight(.semibold))
@@ -844,7 +768,73 @@ struct SettlementDetailView: View {
                     .foregroundStyle(.green)
             }
         }
-        .pokerCard()
+        .pokerCard(padding: 16)
+    }
+
+    // MARK: - Share Helpers
+
+    private func makeShareText(
+        records: [SettlementPlayerRecord],
+        summary: SettlementSummary,
+        transfers: [TransferInstruction]
+    ) -> String {
+        SettlementEngine.formatShareText(
+            date: settlement.date,
+            location: settlement.location,
+            blinds: settlement.blinds,
+            players: records,
+            summary: summary,
+            transfers: transfers
+        )
+    }
+
+    private func generateShareImageAndPresent(
+        records: [SettlementPlayerRecord],
+        summary: SettlementSummary,
+        transfers: [TransferInstruction]
+    ) {
+        let cardView = SettlementShareCardView(
+            title: settlement.displayTitle,
+            blinds: settlement.blinds,
+            perHandBuyIn: effectivePerHand,
+            players: records,
+            summary: summary,
+            transfers: transfers,
+            profitColorScheme: preferences.profitColorScheme
+        )
+        .environment(\.colorScheme, colorScheme)
+
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = 3.0
+
+        #if canImport(UIKit)
+        renderedShareImage = renderer.uiImage
+        #elseif canImport(AppKit)
+        renderedShareImage = renderer.nsImage
+        #endif
+        showShareImageSheet = true
+    }
+
+    private func triggerCopiedFeedback() {
+        copiedFeedback = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copiedFeedback = false
+        }
+    }
+
+    private func dismissAllKeyboards() {
+        focusedField = nil
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
+    private func closeSwipedRow() {
+        guard swipedRowID != nil else { return }
+        withAnimation(.snappy(duration: 0.2)) {
+            swipedRowID = nil
+        }
     }
 
     // MARK: - Mutations
@@ -896,14 +886,6 @@ struct SettlementDetailView: View {
         }
     }
 
-    private func updateChipScaleDivisor(to newDivisor: Double) {
-        let sanitized = max(newDivisor, 0.01)
-        guard abs(effectiveScaleDivisor - sanitized) > 0.0001 else { return }
-        settlement.chipScaleDivisor = sanitized
-        settlement.clearAdjustments()
-        scheduleSave()
-    }
-
     private func commitCustomPerHand() {
         let cleaned = customPerHandText
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -918,26 +900,8 @@ struct SettlementDetailView: View {
         if focusedField == .customPerHand { focusedField = nil }
     }
 
-    private func commitCustomScaleDivisor() {
-        let cleaned = customScaleText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: "")
-        if let value = Double(cleaned), value.isFinite, value > 0 {
-            updateChipScaleDivisor(to: value)
-            PokerTheme.hapticImpact()
-        }
-        withAnimation(.snappy(duration: 0.2)) {
-            showCustomScaleEditor = false
-        }
-        if focusedField == .customScaleDivisor { focusedField = nil }
-    }
-
     private func appendNewPlayerRow() {
-        if swipedRowID != nil {
-            withAnimation(.snappy(duration: 0.2)) {
-                swipedRowID = nil
-            }
-        }
+        closeSwipedRow()
         let wasKeyboardOpen = focusedField != nil
         let nextOrder = (settlement.players.map(\.orderIndex).max() ?? -1) + 1
         let perHand = effectivePerHand
@@ -985,8 +949,7 @@ struct SettlementDetailView: View {
     }
 
     private func addOneHand(for player: SettlementPlayer) {
-        let nextBuyIn = player.buyIn + effectivePerHand
-        player.buyIn = nextBuyIn
+        player.buyIn += effectivePerHand
         settlement.clearAdjustments()
         PokerTheme.hapticImpact()
         scheduleSave()
@@ -1003,8 +966,6 @@ struct SettlementDetailView: View {
     private func deletePlayer(_ player: SettlementPlayer) {
         if swipedRowID == player.id { swipedRowID = nil }
         if case .name(let id) = focusedField, id == player.id { focusedField = nil }
-        if case .buyInHands(let id) = focusedField, id == player.id { focusedField = nil }
-        if case .cashOut(let id) = focusedField, id == player.id { focusedField = nil }
         withAnimation(.snappy(duration: 0.22, extraBounce: 0.0)) {
             settlement.players.removeAll { $0.id == player.id }
             settlement.clearAdjustments()
@@ -1017,11 +978,9 @@ struct SettlementDetailView: View {
 
     private func applyProposal(_ proposal: BalanceProposal) {
         onMarkEdited(settlement)
-        let divisor = effectiveScaleDivisor
         let map = proposal.adjustmentByPlayerID
         for player in settlement.players {
-            let scaledAdjustment = map[player.id] ?? 0
-            player.adjustment = scaledAdjustment * divisor
+            player.adjustment = map[player.id] ?? 0
         }
         hasPendingChanges = true
         flushSaveIfNeeded()
@@ -1031,13 +990,12 @@ struct SettlementDetailView: View {
         mePlayer: SettlementPlayer,
         summary: SettlementSummary
     ) {
-        let record = mePlayer.scaledRecord(divisor: effectiveScaleDivisor)
-        let scaleNote = settlement.hasChipScaling ? "，换算\(settlement.chipScaleLabel)" : ""
+        let record = mePlayer.record
         let note: String = {
             if record.hasAdjustment {
-                return "全员结算同步（\(summary.playerCount)人局\(scaleNote)，原始\(PokerFormatters.signedCurrency(record.rawNet))，配平\(PokerFormatters.signedCurrency(record.adjustment))）"
+                return "全员结算同步（\(summary.playerCount)人局，原始\(PokerFormatters.signedCurrency(record.rawNet))，配平\(PokerFormatters.signedCurrency(record.adjustment))）"
             }
-            return "全员结算同步（\(summary.playerCount)人局\(scaleNote)）"
+            return "全员结算同步（\(summary.playerCount)人局）"
         }()
 
         let syncedLocation = settlement.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1069,7 +1027,7 @@ struct SettlementDetailView: View {
             )
             modelContext.insert(newSession)
             settlement.syncedSessionID = newSession.id
-            syncFeedback = "已成功同步到个人「战绩」✓"
+            syncFeedback = "已成功保存到个人「战绩」✓"
         }
 
         onMarkEdited(settlement)
@@ -1098,6 +1056,135 @@ struct SettlementDetailView: View {
         return String(format: "%.1f", value)
     }
 }
+
+// MARK: - Auto-Select-All Numeric TextField
+
+#if canImport(UIKit)
+private struct SelectAllNumericTextField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    let alignment: NSTextAlignment
+    let fontWeight: UIFont.Weight
+    let onFocusChange: (Bool) -> Void
+    let onEditingEnded: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let tf = UITextField(frame: .zero)
+        tf.placeholder = placeholder
+        tf.text = text
+        tf.textAlignment = alignment
+        tf.keyboardType = .decimalPad
+        tf.borderStyle = .none
+        tf.backgroundColor = .clear
+        tf.textColor = .label
+        tf.adjustsFontSizeToFitWidth = true
+        tf.minimumFontSize = 11
+        tf.font = Self.makeRoundedMonospacedFont(weight: fontWeight)
+        tf.delegate = context.coordinator
+        tf.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        tf.addTarget(
+            context.coordinator,
+            action: #selector(Coordinator.textDidChange(_:)),
+            for: .editingChanged
+        )
+
+        let toolbar = UIToolbar()
+        toolbar.sizeToFit()
+        let flex = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
+        let done = UIBarButtonItem(
+            title: "完成",
+            style: .done,
+            target: context.coordinator,
+            action: #selector(Coordinator.doneTapped)
+        )
+        toolbar.items = [flex, done]
+        tf.inputAccessoryView = toolbar
+
+        context.coordinator.textField = tf
+        return tf
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if !context.coordinator.isEditing && uiView.text != text {
+            uiView.text = text
+        }
+    }
+
+    private static func makeRoundedMonospacedFont(weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.monospacedDigitSystemFont(ofSize: 15, weight: weight)
+        if let descriptor = base.fontDescriptor.withDesign(.rounded) {
+            return UIFont(descriptor: descriptor, size: 15)
+        }
+        return base
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: SelectAllNumericTextField
+        var isEditing: Bool = false
+        weak var textField: UITextField?
+
+        init(_ parent: SelectAllNumericTextField) {
+            self.parent = parent
+        }
+
+        @objc func textDidChange(_ sender: UITextField) {
+            let value = sender.text ?? ""
+            if parent.text != value {
+                parent.text = value
+            }
+        }
+
+        @objc func doneTapped() {
+            textField?.resignFirstResponder()
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            isEditing = true
+            parent.onFocusChange(true)
+            DispatchQueue.main.async {
+                textField.selectAll(nil)
+            }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            isEditing = false
+            parent.onFocusChange(false)
+            parent.onEditingEnded()
+        }
+    }
+}
+#else
+private struct SelectAllNumericTextField: View {
+    let placeholder: String
+    @Binding var text: String
+    let alignment: TextAlignment
+    let fontWeight: Font.Weight
+    let onFocusChange: (Bool) -> Void
+    let onEditingEnded: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .font(.system(.subheadline, design: .rounded, weight: fontWeight))
+            .monospacedDigit()
+            .multilineTextAlignment(alignment)
+            .textFieldStyle(.plain)
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in
+                onFocusChange(focused)
+                if !focused {
+                    onEditingEnded()
+                }
+            }
+    }
+}
+#endif
 
 // MARK: - Smooth Swipe-Left To Delete Wrapper (ScrollView-safe)
 
@@ -1250,9 +1337,9 @@ private struct SwipeToDeleteRow<Content: View>: View {
 private struct InlineSettlementPlayerRow: View {
     let player: SettlementPlayer
     let perHandBuyIn: Double
-    let scaleDivisor: Double
     let profitColorScheme: ProfitColorScheme
     var focusedField: FocusState<InlinePlayerField?>.Binding
+    let onAnyFieldFocused: () -> Void
     let onChangeName: (String) -> Void
     let onChangeBuyIn: (Double) -> Void
     let onQuickAddHand: () -> Void
@@ -1263,27 +1350,26 @@ private struct InlineSettlementPlayerRow: View {
     @State private var nameText: String = ""
     @State private var handsText: String = ""
     @State private var cashOutText: String = ""
+    @State private var isHandsFocused: Bool = false
+    @State private var isCashOutFocused: Bool = false
     @State private var didInitialize: Bool = false
+
+    private let fieldHeight: CGFloat = 34
 
     private var currentHands: Double {
         perHandBuyIn > 0 ? (player.buyIn / perHandBuyIn) : 0
     }
 
-    private var scaledRecord: SettlementPlayerRecord {
-        player.scaledRecord(divisor: scaleDivisor)
-    }
-
     private var netColor: Color {
         PokerTheme.profitColor(
-            for: scaledRecord.finalNet,
+            for: player.record.finalNet,
             scheme: profitColorScheme,
             colorScheme: colorScheme
         )
     }
 
     var body: some View {
-        let record = scaledRecord
-        let isHandsFocused = focusedField.wrappedValue == .buyInHands(player.id)
+        let record = player.record
 
         HStack(alignment: .center, spacing: 6) {
             TextField("玩家名", text: $nameText)
@@ -1291,82 +1377,42 @@ private struct InlineSettlementPlayerRow: View {
                 .focused(focusedField, equals: .name(player.id))
                 .submitLabel(.done)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 7)
                 .frame(maxWidth: .infinity)
+                .frame(height: fieldHeight)
                 .background(fieldBackground(isFocused: focusedField.wrappedValue == .name(player.id)))
                 .onChange(of: nameText) { _, newValue in
                     guard didInitialize else { return }
                     onChangeName(newValue)
                 }
 
-            // 买入（手数 + 快速 +1 手）
-            VStack(spacing: 2) {
-                HStack(spacing: 2) {
-                    HStack(spacing: 1) {
-                        TextField("0", text: $handsText)
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .monospacedDigit()
-                            .multilineTextAlignment(.trailing)
-                            #if os(iOS)
-                            .keyboardType(.decimalPad)
-                            #endif
-                            .focused(focusedField, equals: .buyInHands(player.id))
-                            .frame(maxWidth: .infinity)
-                            .onChange(of: handsText) { _, newValue in
-                                guard didInitialize else { return }
-                                let hands = Self.parseAmount(newValue)
-                                onChangeBuyIn(hands * perHandBuyIn)
-                            }
-
-                        Text("手")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.leading, 6)
-                    .padding(.trailing, 3)
-                    .padding(.vertical, 6)
+            // 买入（紧凑 2 位数手数框 + 快速 +1 手，与名称/带出严格水平对齐）
+            HStack(spacing: 4) {
+                handsInputField
+                    .padding(.horizontal, 4)
+                    .frame(width: 38, height: fieldHeight)
                     .background(fieldBackground(isFocused: isHandsFocused))
 
-                    Button {
-                        onQuickAddHand()
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 28, height: 30)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.14))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("快速加一手")
+                Button {
+                    onQuickAddHand()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28, height: fieldHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.14))
+                        )
                 }
-
-                Text(PokerFormatters.plainCurrency(player.buyIn))
-                    .font(.system(size: 9, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                .buttonStyle(.plain)
+                .accessibilityLabel("快速加一手")
             }
-            .frame(width: 96)
+            .frame(width: 70)
 
-            TextField("0", text: $cashOutText)
-                .font(.system(.subheadline, design: .rounded, weight: .medium))
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
-                .focused(focusedField, equals: .cashOut(player.id))
+            cashOutInputField
                 .padding(.horizontal, 7)
-                .padding(.vertical, 7)
-                .frame(width: 68)
-                .background(fieldBackground(isFocused: focusedField.wrappedValue == .cashOut(player.id)))
-                .onChange(of: cashOutText) { _, newValue in
-                    guard didInitialize else { return }
-                    onChangeCashOut(Self.parseAmount(newValue))
-                }
+                .frame(width: 72, height: fieldHeight)
+                .background(fieldBackground(isFocused: isCashOutFocused))
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(PokerFormatters.signedCurrency(record.finalNet))
@@ -1399,28 +1445,107 @@ private struct InlineSettlementPlayerRow: View {
             }
         }
         .onChange(of: player.buyIn) { _, _ in
-            if focusedField.wrappedValue != .buyInHands(player.id) {
+            if !isHandsFocused {
                 handsText = Self.formatEditableHands(currentHands)
             }
         }
         .onChange(of: perHandBuyIn) { _, _ in
-            if focusedField.wrappedValue != .buyInHands(player.id) {
+            if !isHandsFocused {
                 handsText = Self.formatEditableHands(currentHands)
             }
         }
         .onChange(of: player.cashOut) { _, newValue in
-            if focusedField.wrappedValue != .cashOut(player.id) {
+            if !isCashOutFocused {
                 cashOutText = Self.formatEditableAmount(newValue)
             }
         }
-        .onChange(of: focusedField.wrappedValue) { oldFocus, newFocus in
-            if oldFocus == .buyInHands(player.id) && newFocus != .buyInHands(player.id) {
+        .onChange(of: handsText) { _, newValue in
+            guard didInitialize, isHandsFocused else { return }
+            let hands = Self.parseAmount(newValue)
+            onChangeBuyIn(hands * perHandBuyIn)
+        }
+        .onChange(of: cashOutText) { _, newValue in
+            guard didInitialize, isCashOutFocused else { return }
+            onChangeCashOut(Self.parseAmount(newValue))
+        }
+    }
+
+    @ViewBuilder
+    private var handsInputField: some View {
+        #if canImport(UIKit)
+        SelectAllNumericTextField(
+            placeholder: "0",
+            text: $handsText,
+            alignment: .center,
+            fontWeight: .semibold,
+            onFocusChange: { focused in
+                isHandsFocused = focused
+                if focused {
+                    focusedField.wrappedValue = nil
+                    onAnyFieldFocused()
+                }
+            },
+            onEditingEnded: {
                 handsText = Self.formatEditableHands(currentHands)
             }
-            if oldFocus == .cashOut(player.id) && newFocus != .cashOut(player.id) {
+        )
+        #else
+        SelectAllNumericTextField(
+            placeholder: "0",
+            text: $handsText,
+            alignment: .center,
+            fontWeight: .semibold,
+            onFocusChange: { focused in
+                isHandsFocused = focused
+                if focused {
+                    focusedField.wrappedValue = nil
+                    onAnyFieldFocused()
+                }
+            },
+            onEditingEnded: {
+                handsText = Self.formatEditableHands(currentHands)
+            }
+        )
+        #endif
+    }
+
+    @ViewBuilder
+    private var cashOutInputField: some View {
+        #if canImport(UIKit)
+        SelectAllNumericTextField(
+            placeholder: "0",
+            text: $cashOutText,
+            alignment: .right,
+            fontWeight: .medium,
+            onFocusChange: { focused in
+                isCashOutFocused = focused
+                if focused {
+                    focusedField.wrappedValue = nil
+                    onAnyFieldFocused()
+                }
+            },
+            onEditingEnded: {
                 cashOutText = Self.formatEditableAmount(player.cashOut)
             }
-        }
+        )
+        #else
+        SelectAllNumericTextField(
+            placeholder: "0",
+            text: $cashOutText,
+            alignment: .trailing,
+            fontWeight: .medium,
+            onFocusChange: { focused in
+                isCashOutFocused = focused
+                if focused {
+                    focusedField.wrappedValue = nil
+                    onAnyFieldFocused()
+                }
+            },
+            onEditingEnded: {
+                cashOutText = Self.formatEditableAmount(player.cashOut)
+            }
+        )
+        #endif
     }
 
     private func fieldBackground(isFocused: Bool) -> some View {
@@ -1458,3 +1583,363 @@ private struct InlineSettlementPlayerRow: View {
         return String(format: "%.1f", value)
     }
 }
+
+// MARK: - Share Poster View & Preview Sheet
+
+private struct SettlementShareCardView: View {
+    let title: String
+    let blinds: String
+    let perHandBuyIn: Double
+    let players: [SettlementPlayerRecord]
+    let summary: SettlementSummary
+    let transfers: [TransferInstruction]
+    let profitColorScheme: ProfitColorScheme
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var rankedPlayers: [SettlementPlayerRecord] {
+        players.sorted { lhs, rhs in
+            if abs(lhs.finalNet - rhs.finalNet) > 0.005 {
+                return lhs.finalNet > rhs.finalNet
+            }
+            return lhs.orderIndex < rhs.orderIndex
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Header Banner
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center) {
+                    Text("德州记 · 多人对局结算单")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.accentColor)
+
+                    Spacer()
+
+                    Text(statusText)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(statusColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(statusColor.opacity(0.14))
+                        )
+                }
+
+                Text(title)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.primary)
+
+                HStack(spacing: 8) {
+                    if !blinds.isEmpty {
+                        metaPill("档位 \(blinds)")
+                    }
+                    metaPill("每手 \(PokerFormatters.plainCurrency(perHandBuyIn))")
+                    metaPill("\(summary.playerCount) 人局")
+                }
+            }
+
+            // KPI Strip
+            HStack(spacing: 0) {
+                kpiColumn(title: "总买入", value: PokerFormatters.plainCurrency(summary.totalBuyIn), color: .primary)
+                Divider().frame(height: 28)
+                kpiColumn(title: "总带出", value: PokerFormatters.plainCurrency(summary.totalCashOut), color: .primary)
+                Divider().frame(height: 28)
+                kpiColumn(title: "差额", value: discrepancyValue, color: statusColor)
+            }
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(PokerTheme.tertiaryBackground)
+            )
+
+            // Player Standings
+            VStack(alignment: .leading, spacing: 8) {
+                Text("全员积分")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+
+                HStack(spacing: 6) {
+                    Text("玩家")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("买入")
+                        .frame(width: 68, alignment: .trailing)
+                    Text("带出")
+                        .frame(width: 62, alignment: .trailing)
+                    Text("净分")
+                        .frame(width: 68, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                Divider()
+
+                VStack(spacing: 0) {
+                    ForEach(Array(rankedPlayers.enumerated()), id: \.element.id) { index, player in
+                        let netColor = PokerTheme.profitColor(
+                            for: player.finalNet,
+                            scheme: profitColorScheme,
+                            colorScheme: colorScheme
+                        )
+                        let hands = perHandBuyIn > 0 ? (player.buyIn / perHandBuyIn) : 0
+
+                        HStack(spacing: 6) {
+                            HStack(spacing: 6) {
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(netColor)
+                                    .frame(width: 3, height: 18)
+
+                                Text(player.name.isEmpty ? "未命名玩家" : player.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text(PokerFormatters.plainCurrency(player.buyIn))
+                                    .font(.system(.caption, design: .rounded, weight: .medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.primary)
+                                Text("\(Self.formatHands(hands))手")
+                                    .font(.system(size: 9, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 68, alignment: .trailing)
+
+                            Text(PokerFormatters.plainCurrency(player.cashOut))
+                                .font(.system(.caption, design: .rounded, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 62, alignment: .trailing)
+
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text(PokerFormatters.signedCurrency(player.finalNet))
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(netColor)
+
+                                if player.hasAdjustment {
+                                    Text("配\(PokerFormatters.signedCurrency(player.adjustment))")
+                                        .font(.system(size: 9, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(width: 68, alignment: .trailing)
+                        }
+                        .padding(.vertical, 7)
+
+                        if index < rankedPlayers.count - 1 {
+                            Divider().opacity(0.45)
+                        }
+                    }
+                }
+            }
+
+            if summary.isSettled && !transfers.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("最简结算方案")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+
+                    VStack(spacing: 6) {
+                        ForEach(transfers) { transfer in
+                            HStack(spacing: 8) {
+                                Text(transfer.fromName.isEmpty ? "未命名玩家" : transfer.fromName)
+                                    .font(.subheadline.weight(.semibold))
+                                Image(systemName: "arrow.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(transfer.toName.isEmpty ? "未命名玩家" : transfer.toName)
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(PokerFormatters.plainCurrency(transfer.amount))
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                            )
+                        }
+                    }
+                }
+            }
+
+            HStack {
+                Spacer()
+                Text("由「德州记」生成")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.top, 2)
+        }
+        .padding(20)
+        .frame(width: 390)
+        .background(PokerTheme.cardBackground)
+    }
+
+    private var statusText: String {
+        if summary.isSettled {
+            return summary.hasAdjustments ? "已按比例配平" : "总分已平"
+        }
+        switch summary.discrepancyState {
+        case .balanced: return "总分已平"
+        case .shortage: return "存在分差缺口"
+        case .surplus: return "存在分差盈余"
+        }
+    }
+
+    private var statusColor: Color {
+        if summary.isSettled { return .green }
+        switch summary.discrepancyState {
+        case .balanced: return .green
+        case .shortage: return .orange
+        case .surplus: return .blue
+        }
+    }
+
+    private var discrepancyValue: String {
+        if summary.isSettled { return "0" }
+        switch summary.discrepancyState {
+        case .balanced: return "0"
+        case .shortage(let amount): return "-\(PokerFormatters.plainCurrency(amount))"
+        case .surplus(let amount): return "+\(PokerFormatters.plainCurrency(amount))"
+        }
+    }
+
+    private func metaPill(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.weight(.medium))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(PokerTheme.tertiaryBackground)
+            )
+    }
+
+    private func kpiColumn(title: String, value: String, color: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private static func formatHands(_ value: Double) -> String {
+        if abs(value.rounded() - value) < 0.001 {
+            return "\(Int(value.rounded()))"
+        }
+        return String(format: "%.1f", value)
+    }
+}
+
+private struct SettlementShareImagePreviewSheet: View {
+    let title: String
+    #if canImport(UIKit)
+    let image: UIImage?
+    @State private var sharePayload: ActivitySharePayload? = nil
+    #elseif canImport(AppKit)
+    let image: NSImage?
+    #endif
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                if let image {
+                    ScrollView {
+                        #if canImport(UIKit)
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                            .padding(16)
+                        #elseif canImport(AppKit)
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                            .padding(16)
+                        #endif
+                    }
+
+                    #if canImport(UIKit)
+                    Button {
+                        PokerTheme.hapticImpact()
+                        sharePayload = ActivitySharePayload(items: [image])
+                    } label: {
+                        Label("分享结算长图", systemImage: "square.and.arrow.up")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                    #elseif canImport(AppKit)
+                    ShareLink(
+                        item: Image(nsImage: image),
+                        preview: SharePreview("\(title) 结算单", image: Image(nsImage: image))
+                    ) {
+                        Label("分享结算长图", systemImage: "square.and.arrow.up")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                    #endif
+                } else {
+                    ContentUnavailableView("无法生成图片", systemImage: "photo")
+                }
+            }
+            .background(PokerTheme.groupedBackground)
+            .navigationTitle("结算图预览")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+            #if canImport(UIKit)
+            .sheet(item: $sharePayload) { payload in
+                ActivityShareSheet(items: payload.items)
+            }
+            #endif
+        }
+    }
+}
+
+#if canImport(UIKit)
+private struct ActivityShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+#endif

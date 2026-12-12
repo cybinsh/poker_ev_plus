@@ -197,7 +197,6 @@ enum SettlementEngine {
         date: Date,
         location: String,
         blinds: String,
-        chipScaleDivisor: Double = 1.0,
         players: [SettlementPlayerRecord],
         summary: SettlementSummary,
         transfers: [TransferInstruction]
@@ -205,10 +204,7 @@ enum SettlementEngine {
         var lines: [String] = []
         let loc = location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "对局记录" : location
         let headerSuffix = blinds.isEmpty ? "" : " · 档位 \(blinds)"
-        let scaleSuffix = abs(chipScaleDivisor - 1.0) > 0.0001
-            ? " · 换算 1/\(PokerFormatters.plainCurrency(chipScaleDivisor))"
-            : ""
-        lines.append("📋 \(PokerFormatters.fullDate(date)) \(loc)\(headerSuffix)\(scaleSuffix) 对局结算单")
+        lines.append("📋 \(PokerFormatters.fullDate(date)) \(loc)\(headerSuffix) 对局结算单")
         lines.append("总初始分：\(PokerFormatters.plainCurrency(summary.totalBuyIn)) ｜ 总结算分：\(PokerFormatters.plainCurrency(summary.totalCashOut))")
 
         if summary.hasAdjustments {

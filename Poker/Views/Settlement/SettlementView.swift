@@ -107,19 +107,6 @@ struct SettlementListContentView: View {
                                             .fill(PokerTheme.tertiaryBackground)
                                     )
                             }
-
-                            if settlement.hasChipScaling {
-                                Text(settlement.chipScaleLabel)
-                                    .font(.caption2.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                    )
-                            }
                         }
 
                         Text("\(summary.playerCount) 人 · 总初始分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
@@ -358,7 +345,6 @@ struct SettlementView: View {
         location: String,
         blinds: String,
         defaultBuyIn: Double,
-        chipScaleDivisor: Double = 1.0,
         durationHours: Double,
         initialPlayers: [SelectablePlayerCandidate]
     ) {
@@ -367,7 +353,6 @@ struct SettlementView: View {
             location: location,
             blinds: blinds,
             defaultBuyIn: defaultBuyIn,
-            chipScaleDivisor: chipScaleDivisor,
             durationHours: durationHours,
             initialPlayers: initialPlayers,
             context: modelContext,
@@ -386,7 +371,6 @@ struct SettlementView: View {
             location: source.location,
             blinds: source.blinds,
             defaultBuyIn: source.defaultBuyIn,
-            chipScaleDivisor: source.effectiveScaleDivisor,
             durationHours: source.durationHours,
             initialPlayers: candidates
         )

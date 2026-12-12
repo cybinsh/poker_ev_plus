@@ -9,7 +9,6 @@ final class GameSettlement {
     var location: String
     var blinds: String
     var defaultBuyIn: Double
-    var chipScaleDivisor: Double = 1.0
     var durationHours: Double
     var notes: String
     var syncedSessionID: UUID?
@@ -24,7 +23,6 @@ final class GameSettlement {
         location: String = "",
         blinds: String = "2/4",
         defaultBuyIn: Double = 400,
-        chipScaleDivisor: Double = 1.0,
         durationHours: Double = 4,
         notes: String = "",
         syncedSessionID: UUID? = nil
@@ -35,26 +33,9 @@ final class GameSettlement {
         self.location = location
         self.blinds = blinds
         self.defaultBuyIn = defaultBuyIn
-        self.chipScaleDivisor = chipScaleDivisor > 0 ? chipScaleDivisor : 1.0
         self.durationHours = durationHours
         self.notes = notes
         self.syncedSessionID = syncedSessionID
-    }
-
-    var effectiveScaleDivisor: Double {
-        chipScaleDivisor > 0 ? chipScaleDivisor : 1.0
-    }
-
-    var hasChipScaling: Bool {
-        abs(effectiveScaleDivisor - 1.0) > 0.0001
-    }
-
-    var chipScaleLabel: String {
-        let divisor = effectiveScaleDivisor
-        if abs(divisor - 1.0) < 0.0001 {
-            return "1"
-        }
-        return "1/\(PokerFormatters.plainCurrency(divisor))"
     }
 
     var displayTitle: String {
@@ -71,8 +52,7 @@ final class GameSettlement {
     }
 
     var playerRecords: [SettlementPlayerRecord] {
-        let divisor = effectiveScaleDivisor
-        return sortedPlayers.map { $0.scaledRecord(divisor: divisor) }
+        sortedPlayers.map(\.record)
     }
 
     func clearAdjustments() {
@@ -112,17 +92,12 @@ final class SettlementPlayer {
     }
 
     var record: SettlementPlayerRecord {
-        scaledRecord(divisor: 1.0)
-    }
-
-    func scaledRecord(divisor: Double) -> SettlementPlayerRecord {
-        let safeDivisor = divisor > 0 ? divisor : 1.0
-        return SettlementPlayerRecord(
+        SettlementPlayerRecord(
             id: id,
             name: name,
-            buyIn: buyIn / safeDivisor,
-            cashOut: cashOut / safeDivisor,
-            adjustment: adjustment / safeDivisor,
+            buyIn: buyIn,
+            cashOut: cashOut,
+            adjustment: adjustment,
             isMe: isMe,
             orderIndex: orderIndex
         )

@@ -58,7 +58,6 @@ struct SettlementSnapshotDTO: Codable, Sendable, Equatable {
     let location: String
     let blinds: String
     let defaultBuyIn: Double
-    let chipScaleDivisor: Double?
     let durationHours: Double
     let syncedSessionID: UUID?
     let summary: SettlementSummaryDiskDTO
@@ -73,7 +72,6 @@ struct SettlementSnapshotDTO: Codable, Sendable, Equatable {
         case location
         case blinds
         case defaultBuyIn = "default_buy_in"
-        case chipScaleDivisor = "chip_scale_divisor"
         case durationHours = "duration_hours"
         case syncedSessionID = "synced_session_id"
         case summary
@@ -95,7 +93,6 @@ enum SettlementDiskStore {
         location: String,
         blinds: String,
         defaultBuyIn: Double,
-        chipScaleDivisor: Double = 1.0,
         durationHours: Double,
         syncedSessionID: UUID?,
         players: [SettlementPlayerRecord]
@@ -140,7 +137,6 @@ enum SettlementDiskStore {
             location: location,
             blinds: blinds,
             defaultBuyIn: defaultBuyIn,
-            chipScaleDivisor: chipScaleDivisor,
             durationHours: durationHours,
             syncedSessionID: syncedSessionID,
             summary: summaryDTO,

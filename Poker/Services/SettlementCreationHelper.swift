@@ -67,7 +67,6 @@ enum SettlementCreationHelper {
             location: settlement.location,
             blinds: settlement.blinds,
             defaultBuyIn: settlement.defaultBuyIn,
-            chipScaleDivisor: settlement.effectiveScaleDivisor,
             durationHours: settlement.durationHours,
             syncedSessionID: settlement.syncedSessionID,
             players: settlement.playerRecords
@@ -83,7 +82,6 @@ enum SettlementCreationHelper {
         location: String,
         blinds: String,
         defaultBuyIn: Double,
-        chipScaleDivisor: Double = 1.0,
         durationHours: Double,
         initialPlayers: [SelectablePlayerCandidate],
         context: ModelContext,
@@ -96,7 +94,6 @@ enum SettlementCreationHelper {
             location: location,
             blinds: blinds,
             defaultBuyIn: defaultBuyIn,
-            chipScaleDivisor: chipScaleDivisor,
             durationHours: durationHours
         )
         context.insert(newTable)
