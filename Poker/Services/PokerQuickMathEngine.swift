@@ -169,48 +169,48 @@ enum PokerQuickMathEngine {
         return [
             ProbabilityReferenceItem(
                 id: "pair_set_flop",
-                title: "手里对翻牌中 Set（或以上）",
-                detail: "含暗三、葫芦、暗四条，常见设套赔率基准",
+                title: "翻牌中 Set（含葫芦/金刚）",
+                detail: "设套基准",
                 probability: setOrBetterFlop,
                 ratioText: formatOddsAgainst(setOrBetterFlop),
                 highlight: true
             ),
             ProbabilityReferenceItem(
                 id: "pair_set_river",
-                title: "手里对河牌前中 Set（5 张公牌）",
-                detail: "打到摊牌全看 5 张公共牌的累计概率",
+                title: "河牌前中 Set（5 张公牌）",
+                detail: "累计命中",
                 probability: setOrBetterRiver,
                 ratioText: formatOddsAgainst(setOrBetterRiver),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "pair_quads_flop",
-                title: "手里对翻牌直接中金刚（Quads）",
-                detail: "两张补牌同时落在翻牌上",
+                title: "翻牌中金刚",
+                detail: "四条",
                 probability: quadsFlop,
                 ratioText: formatOddsAgainst(quadsFlop),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "kk_sees_a",
-                title: "KK 翻牌见到 A",
-                detail: "剩余 50 张牌中 4 张 A 至少出 1 张",
+                title: "KK 翻牌见 A",
+                detail: "4 张盖帽",
                 probability: kkSeesA,
                 ratioText: formatOddsAgainst(kkSeesA),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "qq_sees_ak",
-                title: "QQ 翻牌见到 A 或 K",
-                detail: "8 张盖帽牌至少出 1 张",
+                title: "QQ 翻牌见 A / K",
+                detail: "8 张盖帽",
                 probability: qqSeesAK,
                 ratioText: formatOddsAgainst(qqSeesAK),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "jj_sees_akq",
-                title: "JJ 翻牌见到 A / K / Q",
-                detail: "超半数翻牌面会出现比 JJ 更高的公牌",
+                title: "JJ 翻牌见 A / K / Q",
+                detail: "12 张盖帽",
                 probability: jjSeesAKQ,
                 ratioText: formatOddsAgainst(jjSeesAKQ),
                 highlight: false
@@ -229,48 +229,48 @@ enum PokerQuickMathEngine {
         return [
             ProbabilityReferenceItem(
                 id: "nonpair_hit_flop",
-                title: "非对子（如 AK）翻牌至少中一对",
-                detail: "约 1/3 的翻牌会命中一对、两对或三条",
+                title: "非对子翻牌中对",
+                detail: "约 1/3",
                 probability: hitPairOrBetter,
                 ratioText: formatOddsAgainst(hitPairOrBetter),
                 highlight: true
             ),
             ProbabilityReferenceItem(
                 id: "suited_flush_draw",
-                title: "同花起手牌翻牌听花（4 张同花）",
-                detail: "翻牌正好来 2 张同花色进入买花听牌",
+                title: "同花翻牌听花",
+                detail: "4 张同花",
                 probability: suitedFlopFlushDraw,
                 ratioText: formatOddsAgainst(suitedFlopFlushDraw),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "suited_flop_flush",
-                title: "同花起手牌翻牌直接成花",
-                detail: "翻牌 3 张全部同花色",
+                title: "同花翻牌成花",
+                detail: "直接成花",
                 probability: suitedFlopFlush,
                 ratioText: formatOddsAgainst(suitedFlopFlush),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "backdoor_flush",
-                title: "后门买花（转牌+河牌连中两张）",
-                detail: "翻牌仅 3 张同花，需转河连续来花（≈ 1.5 Outs）",
+                title: "后门买花",
+                detail: "≈ 1.5 Outs",
                 probability: backdoorFlush,
                 ratioText: formatOddsAgainst(backdoorFlush),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "preflop_any_pair",
-                title: "起手发到任意口袋对",
-                detail: "平均每 17 手牌拿到 1 次口袋对",
+                title: "起手任意对子",
+                detail: "每 17 手",
                 probability: dealtAnyPair,
                 ratioText: formatOddsAgainst(dealtAnyPair),
                 highlight: false
             ),
             ProbabilityReferenceItem(
                 id: "preflop_aa",
-                title: "起手发到 AA",
-                detail: "52 张牌共 1,326 组合，AA 占 6 组",
+                title: "起手 AA",
+                detail: "6 / 1326",
                 probability: dealtAA,
                 ratioText: formatOddsAgainst(dealtAA),
                 highlight: false
@@ -280,14 +280,14 @@ enum PokerQuickMathEngine {
 
     nonisolated static var commonDraws: [DrawReferenceItem] {
         let specs: [(id: String, name: String, subtitle: String, outs: Int)] = [
-            ("flush_draw", "翻牌买花（同花听牌）", "手里 2 张 + 翻牌 2 张同花色", 9),
-            ("oesd", "两头顺子听牌（OESD）", "两端各 4 张补牌", 8),
-            ("gutshot", "卡顺听牌（Gutshot）", "仅缺中间 1 个点数", 4),
-            ("flush_oesd", "同花 + 两头顺（超级听牌）", "翻牌到河牌胜率超 54%", 15),
-            ("flush_gutshot", "同花 + 卡顺", "9 张同花 + 3 张非同花卡顺", 12),
-            ("two_overcards", "两张高牌（如 AK 没中）", "6 张补牌中顶对", 6),
-            ("pair_to_trips_2p", "一对买三条或两对", "2 张三条 + 3 张两对", 5),
-            ("set_to_boat_flop", "暗三买葫芦 / 金刚（翻牌）", "翻牌 7 补牌，转牌后变 10 补牌", 7)
+            ("flush_draw", "翻牌买花", "同花听牌", 9),
+            ("oesd", "两头顺", "OESD", 8),
+            ("gutshot", "卡顺", "Gutshot", 4),
+            ("flush_oesd", "花 + 两头顺", "超级听牌", 15),
+            ("flush_gutshot", "花 + 卡顺", "复合听牌", 12),
+            ("two_overcards", "两张高牌", "Overcards", 6),
+            ("pair_to_trips_2p", "一对买三条/两对", "5 补牌", 5),
+            ("set_to_boat_flop", "暗三买葫芦", "翻7 / 转10", 7)
         ]
 
         return specs.map { spec in
@@ -320,7 +320,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "KK",
-                tag: "大对压制小对",
+                tag: "大对压小对",
                 heroEquity: 0.8195,
                 villainEquity: 0.1805
             ),
@@ -329,7 +329,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "77",
-                tag: "压制中小口袋对",
+                tag: "压中小对",
                 heroEquity: 0.8040,
                 villainEquity: 0.1960
             ),
@@ -338,7 +338,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "AKs",
-                tag: "阻挡一张 A · 同花",
+                tag: "同花压制",
                 heroEquity: 0.8786,
                 villainEquity: 0.1214
             ),
@@ -347,7 +347,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "AKo",
-                tag: "重度压制 · 杂色",
+                tag: "重度压制",
                 heroEquity: 0.9320,
                 villainEquity: 0.0680
             ),
@@ -356,7 +356,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "76s",
-                tag: "最抗 AA 的同花连张",
+                tag: "最抗 AA",
                 heroEquity: 0.7720,
                 villainEquity: 0.2280
             ),
@@ -365,7 +365,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "JTs",
-                tag: "高同花连张",
+                tag: "同花连张",
                 heroEquity: 0.7950,
                 villainEquity: 0.2050
             ),
@@ -374,7 +374,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "KQo",
-                tag: "杂色双高牌",
+                tag: "杂色双高",
                 heroEquity: 0.8750,
                 villainEquity: 0.1250
             ),
@@ -383,7 +383,7 @@ enum PokerQuickMathEngine {
                 group: "AA 对阵不同牌型",
                 heroHand: "AA",
                 villainHand: "72o",
-                tag: "最弱杂色起手牌",
+                tag: "最弱杂色",
                 heroEquity: 0.8820,
                 villainEquity: 0.1180
             )
@@ -394,55 +394,55 @@ enum PokerQuickMathEngine {
         [
             MatchupReferenceItem(
                 id: "kk_vs_ako",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "KK",
                 villainHand: "AKo",
-                tag: "大对 vs 单高牌杂色",
+                tag: "大对 vs 高牌",
                 heroEquity: 0.6990,
                 villainEquity: 0.3010
             ),
             MatchupReferenceItem(
                 id: "kk_vs_aks",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "KK",
                 villainHand: "AKs",
-                tag: "大对 vs 单高牌同花",
+                tag: "大对 vs 同花高牌",
                 heroEquity: 0.6590,
                 villainEquity: 0.3410
             ),
             MatchupReferenceItem(
                 id: "qq_vs_ako",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "QQ",
                 villainHand: "AKo",
-                tag: "经典跑马（偏优）",
+                tag: "跑马",
                 heroEquity: 0.5680,
                 villainEquity: 0.4320
             ),
             MatchupReferenceItem(
                 id: "qq_vs_aks",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "QQ",
                 villainHand: "AKs",
-                tag: "标准五五开跑马",
+                tag: "五五开",
                 heroEquity: 0.5390,
                 villainEquity: 0.4610
             ),
             MatchupReferenceItem(
                 id: "ak_vs_aq",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "AKo",
                 villainHand: "AQo",
-                tag: "踢脚压制（Dominated）",
+                tag: "踢脚压制",
                 heroEquity: 0.7450,
                 villainEquity: 0.2550
             ),
             MatchupReferenceItem(
                 id: "aks_vs_jts",
-                group: "其他高频翻前全下",
+                group: "高频翻前对抗",
                 heroHand: "AKs",
                 villainHand: "JTs",
-                tag: "双高同花 vs 低同花连张",
+                tag: "双高 vs 连张",
                 heroEquity: 0.6220,
                 villainEquity: 0.3780
             )

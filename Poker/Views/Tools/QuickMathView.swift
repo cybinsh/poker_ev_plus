@@ -1,4 +1,18 @@
 import SwiftUI
+import Charts
+
+private struct OutsCurvePoint: Identifiable {
+    let outs: Int
+    let series: String
+    let probability: Double
+    var id: String { "\(series)-\(outs)" }
+}
+
+private struct PotCurvePoint: Identifiable {
+    let multiplier: Double
+    let requiredEquity: Double
+    var id: Double { multiplier }
+}
 
 struct QuickMathView: View {
     @State private var selectedCategory: QuickMathCategory = .flopHits
@@ -11,7 +25,7 @@ struct QuickMathView: View {
         ("8 两头顺", 8),
         ("9 买花", 9),
         ("12 花+卡顺", 12),
-        ("15 花+两头顺", 15)
+        ("15 超级听牌", 15)
     ]
 
     private var parsedPot: Double {
@@ -20,6 +34,23 @@ struct QuickMathView: View {
 
     private var parsedBet: Double {
         max(Double(betAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 100, 1)
+    }
+
+    private var outsCurveData: [OutsCurvePoint] {
+        var points: [OutsCurvePoint] = []
+        for o in 1...18 {
+            let calc = PokerQuickMathEngine.calculateOuts(o)
+            points.append(OutsCurvePoint(outs: o, series: "翻牌→河牌", probability: calc.flopToRiver * 100))
+            points.append(OutsCurvePoint(outs: o, series: "转牌→河牌", probability: calc.turnToRiver * 100))
+        }
+        return points
+    }
+
+    private var potCurveData: [PotCurvePoint] {
+        stride(from: 0.2, through: 2.0, by: 0.1).map { mult in
+            let res = PokerQuickMathEngine.calculatePotOdds(potBeforeBet: 100, betAmount: 100 * mult)
+            return PotCurvePoint(multiplier: mult, requiredEquity: res.requiredEquity * 100)
+        }
     }
 
     var body: some View {
@@ -68,66 +99,121 @@ struct QuickMathView: View {
 
     @ViewBuilder
     private var flopHitsContent: some View {
+        flopHitsBarChartCard
+
         probabilitySectionCard(
-            title: "口袋对翻牌速查",
-            subtitle: "设套（Set Mining）与高牌压力精确概率",
+            title: "口袋对",
             items: PokerQuickMathEngine.pocketPairFlopItems
         )
 
         probabilitySectionCard(
-            title: "非对子 / 同花 / 起手发牌",
-            subtitle: "翻牌命中率与经典起手牌出现频率",
+            title: "非对子 / 同花 / 发牌",
             items: PokerQuickMathEngine.nonPairAndPreflopItems
         )
     }
 
-    private func probabilitySectionCard(
-        title: String,
-        subtitle: String,
-        items: [ProbabilityReferenceItem]
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+    private var flopHitsBarChartCard: some View {
+        let chartItems: [(label: String, pct: Double, accent: Bool)] = [
+            ("翻牌中Set", PokerQuickMathEngine.hitAtLeastOne(targetCards: 2, drawCount: 3, deckSize: 50) * 100, true),
+            ("河牌中Set", PokerQuickMathEngine.hitAtLeastOne(targetCards: 2, drawCount: 5, deckSize: 50) * 100, true),
+            ("KK见A", PokerQuickMathEngine.hitAtLeastOne(targetCards: 4, drawCount: 3, deckSize: 50) * 100, false),
+            ("AK中对", PokerQuickMathEngine.hitAtLeastOne(targetCards: 6, drawCount: 3, deckSize: 50) * 100, false),
+            ("QQ见AK", PokerQuickMathEngine.hitAtLeastOne(targetCards: 8, drawCount: 3, deckSize: 50) * 100, false),
+            ("JJ见AKQ", PokerQuickMathEngine.hitAtLeastOne(targetCards: 12, drawCount: 3, deckSize: 50) * 100, false)
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("翻牌概率一览")
                     .font(.headline)
-                Text(subtitle)
-                    .font(.caption)
+                Spacer()
+                Text("精确组合")
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
 
+            Chart(chartItems, id: \.label) { item in
+                BarMark(
+                    x: .value("概率", item.pct),
+                    y: .value("场景", item.label)
+                )
+                .foregroundStyle(
+                    item.accent
+                        ? Color.accentColor
+                        : Color.teal.opacity(0.75)
+                )
+                .cornerRadius(5)
+                .annotation(position: .trailing, alignment: .leading, spacing: 6) {
+                    Text(String(format: "%.1f%%", item.pct))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(item.accent ? Color.accentColor : .secondary)
+                }
+            }
+            .chartXScale(domain: 0...72)
+            .chartXAxis(.hidden)
+            .chartYAxis {
+                AxisMarks { value in
+                    AxisValueLabel {
+                        if let label = value.as(String.self) {
+                            Text(label)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                }
+            }
+            .frame(height: 176)
+        }
+        .pokerCard(padding: 16)
+    }
+
+    private func probabilitySectionCard(
+        title: String,
+        items: [ProbabilityReferenceItem]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
+                    VStack(spacing: 6) {
+                        HStack(alignment: .center, spacing: 8) {
                             Text(item.title)
-                                .font(.subheadline.weight(item.highlight ? .bold : .semibold))
+                                .font(.subheadline.weight(item.highlight ? .bold : .medium))
                                 .foregroundStyle(.primary)
+                                .lineLimit(1)
 
-                            Text(item.detail)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        Spacer(minLength: 8)
-
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(formatPercent(item.probability))
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .monospacedDigit()
-                                .foregroundStyle(item.highlight ? Color.accentColor : .primary)
+                            Spacer(minLength: 6)
 
                             Text(item.ratioText)
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .font(.system(.caption2, design: .rounded, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
+
+                            Text(formatPercent(item.probability))
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(item.highlight ? Color.accentColor : .primary)
+                                .frame(width: 54, alignment: .trailing)
                         }
-                        .frame(minWidth: 68, alignment: .trailing)
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule(style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                                Capsule(style: .continuous)
+                                    .fill(item.highlight ? Color.accentColor : Color.teal.opacity(0.65))
+                                    .frame(width: max(4, geo.size.width * min(item.probability, 1.0)))
+                            }
+                        }
+                        .frame(height: 4)
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 9)
 
                     if index < items.count - 1 {
-                        Divider().opacity(0.5)
+                        Divider().opacity(0.45)
                     }
                 }
             }
@@ -143,18 +229,36 @@ struct QuickMathView: View {
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Outs 实时速算器")
-                        .font(.headline)
-                    Text("精确组合概率 vs 牌桌 2-4 速算法")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Outs 速算")
+                    .font(.headline)
                 Spacer()
                 Text("\(selectedOuts) Outs")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(.headline, design: .rounded, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.accentColor.opacity(0.12))
+                    )
+            }
+
+            // Dual Ring Gauges
+            HStack(spacing: 12) {
+                ringGaugeCard(
+                    title: "翻牌 → 河牌",
+                    probability: calc.flopToRiver,
+                    subline: "4x 估 \(formatPercent(calc.ruleOf4Estimate)) · \(String(format: "%.1f:1", calc.flopToRiverOddsAgainst))",
+                    color: Color.accentColor
+                )
+
+                ringGaugeCard(
+                    title: "转牌 → 河牌",
+                    probability: calc.turnToRiver,
+                    subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate)) · \(String(format: "%.1f:1", calc.turnToRiverOddsAgainst))",
+                    color: .orange
+                )
             }
 
             Slider(
@@ -162,7 +266,7 @@ struct QuickMathView: View {
                     get: { Double(selectedOuts) },
                     set: { selectedOuts = Int($0.rounded()) }
                 ),
-                in: 1...20,
+                in: 1...18,
                 step: 1
             )
             .tint(Color.accentColor)
@@ -189,44 +293,94 @@ struct QuickMathView: View {
                     }
                 }
             }
-
-            HStack(spacing: 10) {
-                outsMetricBox(
-                    title: "翻牌 → 河牌（2 张）",
-                    exact: formatPercent(calc.flopToRiver),
-                    estimate: "4x 估 \(formatPercent(calc.ruleOf4Estimate))",
-                    odds: String(format: "需赔率 %.1f : 1", calc.flopToRiverOddsAgainst),
-                    accent: Color.accentColor
-                )
-
-                outsMetricBox(
-                    title: "转牌 → 河牌（1 张）",
-                    exact: formatPercent(calc.turnToRiver),
-                    estimate: "2x 估 \(formatPercent(calc.ruleOf2Estimate))",
-                    odds: String(format: "需赔率 %.1f : 1", calc.turnToRiverOddsAgainst),
-                    accent: .orange
-                )
-            }
         }
         .pokerCard(padding: 16)
 
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("常见听牌速查表")
+        // Outs Probability Curve Chart
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Outs 命中曲线")
                     .font(.headline)
-                Text("点击任意一行可快速代入上方 Outs 速算器")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Spacer()
+                HStack(spacing: 10) {
+                    legendDot(title: "2张", color: Color.accentColor)
+                    legendDot(title: "1张", color: .orange)
+                }
             }
 
+            Chart {
+                ForEach(outsCurveData) { point in
+                    LineMark(
+                        x: .value("Outs", point.outs),
+                        y: .value("概率", point.probability),
+                        series: .value("阶段", point.series)
+                    )
+                    .foregroundStyle(point.series == "翻牌→河牌" ? Color.accentColor : Color.orange)
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2.2))
+                }
+
+                RuleMark(x: .value("当前", selectedOuts))
+                    .foregroundStyle(.secondary.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+
+                PointMark(
+                    x: .value("Outs", selectedOuts),
+                    y: .value("概率", calc.flopToRiver * 100)
+                )
+                .foregroundStyle(Color.accentColor)
+                .symbolSize(48)
+
+                PointMark(
+                    x: .value("Outs", selectedOuts),
+                    y: .value("概率", calc.turnToRiver * 100)
+                )
+                .foregroundStyle(Color.orange)
+                .symbolSize(42)
+            }
+            .chartXScale(domain: 1...18)
+            .chartYScale(domain: 0...70)
+            .chartXAxis {
+                AxisMarks(values: [1, 4, 8, 9, 12, 15, 18]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
+                    AxisValueLabel {
+                        if let v = value.as(Int.self) {
+                            Text("\(v)")
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [0, 20, 40, 60]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.14))
+                    AxisValueLabel {
+                        if let v = value.as(Int.self) {
+                            Text("\(v)%")
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .frame(height: 156)
+        }
+        .pokerCard(padding: 16)
+
+        // Compact Draw Table
+        VStack(alignment: .leading, spacing: 10) {
+            Text("常见听牌")
+                .font(.headline)
+
             HStack(spacing: 6) {
-                Text("听牌类型")
+                Text("听牌")
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("补牌")
+                Text("Outs")
                     .frame(width: 36, alignment: .trailing)
                 Text("转牌")
                     .frame(width: 50, alignment: .trailing)
-                Text("到河牌")
+                Text("河牌")
                     .frame(width: 54, alignment: .trailing)
             }
             .font(.caption2.weight(.semibold))
@@ -240,19 +394,13 @@ struct QuickMathView: View {
                         selectedOuts = draw.outs
                     } label: {
                         HStack(spacing: 6) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(draw.name)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text(draw.subtitle)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(draw.name)
+                                .font(.subheadline.weight(selectedOuts == draw.outs ? .bold : .medium))
+                                .foregroundStyle(selectedOuts == draw.outs ? Color.accentColor : .primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
                             Text("\(draw.outs)")
-                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                                 .frame(width: 36, alignment: .trailing)
@@ -269,13 +417,13 @@ struct QuickMathView: View {
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 54, alignment: .trailing)
                         }
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 9)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
                     if index < draws.count - 1 {
-                        Divider().opacity(0.5)
+                        Divider().opacity(0.45)
                     }
                 }
             }
@@ -283,34 +431,45 @@ struct QuickMathView: View {
         .pokerCard(padding: 16)
     }
 
-    private func outsMetricBox(
+    private func ringGaugeCard(
         title: String,
-        exact: String,
-        estimate: String,
-        odds: String,
-        accent: Color
+        probability: Double,
+        subline: String,
+        color: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(exact)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(accent)
-            Text(estimate)
-                .font(.caption2)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-            Text(odds)
-                .font(.caption2.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .stroke(color.opacity(0.16), lineWidth: 7)
+                Circle()
+                    .trim(from: 0, to: min(probability, 1.0))
+                    .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeOut(duration: 0.25), value: probability)
+
+                Text(formatPercent(probability))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+            }
+            .frame(width: 68, height: 68)
+
+            VStack(spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(subline)
+                    .font(.system(size: 10, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(PokerTheme.tertiaryBackground)
         )
     }
@@ -319,51 +478,87 @@ struct QuickMathView: View {
 
     @ViewBuilder
     private var matchupsContent: some View {
+        aaEquityChartCard
+
         matchupGroupCard(
-            title: "AA 对阵不同牌型",
-            subtitle: "翻前单挑全下精确胜率参考（含平局平分）",
+            title: "AA 对阵",
             items: PokerQuickMathEngine.aaMatchups
         )
 
         matchupGroupCard(
-            title: "其他高频翻前全下",
-            subtitle: "跑马、踢脚压制与同花连张对抗",
+            title: "高频翻前全下",
             items: PokerQuickMathEngine.classicMatchups
         )
     }
 
+    private var aaEquityChartCard: some View {
+        let sortedAA = PokerQuickMathEngine.aaMatchups.sorted { $0.heroEquity > $1.heroEquity }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("AA 胜率对比")
+                    .font(.headline)
+                Spacer()
+                Text("76s 最抗 AA")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+            }
+
+            Chart(sortedAA) { item in
+                BarMark(
+                    x: .value("对手", item.villainHand),
+                    y: .value("胜率", item.heroEquity * 100)
+                )
+                .foregroundStyle(
+                    item.villainHand == "76s"
+                        ? Color.orange
+                        : Color.accentColor
+                )
+                .cornerRadius(5)
+                .annotation(position: .top, spacing: 3) {
+                    Text(String(format: "%.0f%%", item.heroEquity * 100))
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .chartYScale(domain: 65...100)
+            .chartYAxis(.hidden)
+            .chartXAxis {
+                AxisMarks { value in
+                    AxisValueLabel {
+                        if let label = value.as(String.self) {
+                            Text(label)
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                }
+            }
+            .frame(height: 152)
+        }
+        .pokerCard(padding: 16)
+    }
+
     private func matchupGroupCard(
         title: String,
-        subtitle: String,
         items: [MatchupReferenceItem]
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(title)
+                .font(.headline)
 
-            VStack(spacing: 12) {
+            VStack(spacing: 11) {
                 ForEach(items) { item in
-                    VStack(spacing: 6) {
+                    VStack(spacing: 5) {
                         HStack(alignment: .firstTextBaseline) {
-                            HStack(spacing: 6) {
-                                Text(item.heroHand)
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(.primary)
-                                Text("vs")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Text(item.villainHand)
+                            HStack(spacing: 5) {
+                                Text("\(item.heroHand) vs \(item.villainHand)")
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                                     .foregroundStyle(.primary)
                                 Text(item.tag)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
                             }
 
                             Spacer(minLength: 6)
@@ -406,19 +601,22 @@ struct QuickMathView: View {
             potBeforeBet: parsedPot,
             betAmount: parsedBet
         )
+        let currentMultiplier = min(max(parsedBet / parsedPot, 0.2), 2.0)
 
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("跟注盈亏平衡速算")
+            HStack {
+                Text("跟注赔率速算")
                     .font(.headline)
-                Text("输入底池与对手下注额，立算所需最低胜率")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(String(format: "%.1f : 1", calc.oddsToOne))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.accentColor)
             }
 
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("下注前底池")
+                    Text("底池")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     TextField("200", text: $potAmountText)
@@ -436,7 +634,7 @@ struct QuickMathView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("对手下注额")
+                    Text("对手下注")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     TextField("100", text: $betAmountText)
@@ -477,22 +675,49 @@ struct QuickMathView: View {
                 }
             }
 
+            // Visual Pot Composition Bar
+            VStack(spacing: 6) {
+                GeometryReader { geo in
+                    let total = max(calc.totalPotAfterCall, 1)
+                    let potW = geo.size.width * (calc.potBeforeBet / total)
+                    let betW = geo.size.width * (calc.betAmount / total)
+                    HStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Color.secondary.opacity(0.35))
+                            .frame(width: max(4, potW))
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Color.orange.opacity(0.8))
+                            .frame(width: max(4, betW))
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Color.accentColor)
+                    }
+                }
+                .frame(height: 8)
+
+                HStack {
+                    legendDot(title: "原池", color: .secondary.opacity(0.5))
+                    legendDot(title: "对手下注", color: .orange)
+                    legendDot(title: "你的跟注（\(formatPercent(calc.requiredEquity))）", color: Color.accentColor)
+                    Spacer()
+                }
+            }
+
             HStack(spacing: 0) {
                 potResultColumn(
-                    title: "所需最低胜率",
+                    title: "最低胜率",
                     value: formatPercent(calc.requiredEquity),
                     color: Color.accentColor
                 )
-                Divider().frame(height: 34)
+                Divider().frame(height: 32)
                 potResultColumn(
                     title: "底池赔率",
                     value: String(format: "%.1f : 1", calc.oddsToOne),
                     color: .primary
                 )
-                Divider().frame(height: 34)
+                Divider().frame(height: 32)
                 potResultColumn(
-                    title: "翻 / 转最少 Outs",
-                    value: "\(calc.minFlopOuts) / \(calc.minTurnOuts)",
+                    title: "最少 Outs",
+                    value: "翻\(calc.minFlopOuts) / 转\(calc.minTurnOuts)",
                     color: .orange
                 )
             }
@@ -504,8 +729,82 @@ struct QuickMathView: View {
         }
         .pokerCard(padding: 16)
 
-        VStack(alignment: .leading, spacing: 12) {
-            Text("常见下注尺度速查")
+        // Pot Sizing -> Breakeven Equity Curve
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("下注尺度 → 所需胜率")
+                    .font(.headline)
+                Spacer()
+                Text("16.7% ~ 40%")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            Chart {
+                ForEach(potCurveData) { point in
+                    AreaMark(
+                        x: .value("尺度", point.multiplier),
+                        yStart: .value("起点", 10),
+                        yEnd: .value("胜率", point.requiredEquity)
+                    )
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color.accentColor.opacity(0.22), Color.accentColor.opacity(0.02)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .interpolationMethod(.catmullRom)
+
+                    LineMark(
+                        x: .value("尺度", point.multiplier),
+                        y: .value("胜率", point.requiredEquity)
+                    )
+                    .foregroundStyle(Color.accentColor)
+                    .lineStyle(StrokeStyle(lineWidth: 2.2))
+                    .interpolationMethod(.catmullRom)
+                }
+
+                PointMark(
+                    x: .value("当前", currentMultiplier),
+                    y: .value("胜率", calc.requiredEquity * 100)
+                )
+                .foregroundStyle(.orange)
+                .symbolSize(56)
+            }
+            .chartXScale(domain: 0.2...2.0)
+            .chartYScale(domain: 10...45)
+            .chartXAxis {
+                AxisMarks(values: [0.33, 0.5, 0.75, 1.0, 1.5, 2.0]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text(v == 0.33 ? "1/3" : (v == 0.5 ? "1/2" : (v == 1.0 ? "1x" : String(format: "%.1fx", v))))
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [15, 25, 35, 45]) { value in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.14))
+                    AxisValueLabel {
+                        if let v = value.as(Int.self) {
+                            Text("\(v)%")
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .frame(height: 146)
+        }
+        .pokerCard(padding: 16)
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("尺度速查")
                 .font(.headline)
 
             VStack(spacing: 0) {
@@ -515,7 +814,7 @@ struct QuickMathView: View {
                     HStack {
                         Text(item.label)
                             .font(.subheadline.weight(.semibold))
-                            .frame(width: 82, alignment: .leading)
+                            .frame(width: 78, alignment: .leading)
 
                         Text(String(format: "%.1f : 1", res.oddsToOne))
                             .font(.system(.caption, design: .rounded, weight: .medium))
@@ -524,15 +823,15 @@ struct QuickMathView: View {
 
                         Spacer()
 
-                        Text("需胜率 \(formatPercent(res.requiredEquity))")
+                        Text(formatPercent(res.requiredEquity))
                             .font(.system(.subheadline, design: .rounded, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Color.accentColor)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 8)
 
                     if index < benchmarks.count - 1 {
-                        Divider().opacity(0.5)
+                        Divider().opacity(0.45)
                     }
                 }
             }
@@ -551,6 +850,17 @@ struct QuickMathView: View {
                 .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func legendDot(title: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
     }
 
     // MARK: - Formatting
