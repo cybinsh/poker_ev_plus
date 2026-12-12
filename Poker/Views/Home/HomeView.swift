@@ -109,6 +109,8 @@ struct HomeView: View {
                             EquityCalculatorView()
                         } else if item.id == "call_fold" {
                             CallFoldView()
+                        } else if item.id == "timer" {
+                            CountdownTimerView()
                         } else {
                             FeaturePlaceholderView(
                                 title: item.title,
