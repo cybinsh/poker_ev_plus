@@ -85,7 +85,7 @@ struct TipJarView: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.primary)
 
-                Text("「德州记」是一款独立开发的纯本地记账工具，无广告、无订阅、全部核心功能免费。如果它在牌桌上帮到了你，欢迎随心打赏支持后续打磨。")
+                Text("「\(AppBranding.displayName)」是一款独立开发的纯本地记账工具，无广告、无订阅、全部核心功能免费。如果它在聚会记分时帮到了你，欢迎随心打赏支持后续打磨。")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

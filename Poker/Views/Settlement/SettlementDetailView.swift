@@ -1955,7 +1955,7 @@ private struct SettlementShareCardView: View {
                     )
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("德州记")
+                    Text(AppBranding.displayName)
                         .font(.system(.headline, design: .rounded, weight: .bold))
                         .foregroundStyle(.primary)
 
@@ -2129,7 +2129,7 @@ private struct SettlementShareCardView: View {
 
             HStack {
                 Spacer()
-                Text("德州记 · 多人对局结算单")
+                Text("\(AppBranding.displayName) · 多人对局结算单")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -2339,7 +2339,7 @@ private enum SettlementPhotoSaver {
         var errorDescription: String? {
             switch self {
             case .permissionDenied:
-                return "请在系统「设置 → 隐私与安全性 → 照片」中允许「德州记」添加照片到相册。"
+                return "请在系统「设置 → 隐私与安全性 → 照片」中允许「\(AppBranding.displayName)」添加照片到相册。"
             case .encodingFailed:
                 return "图片编码失败，请稍后重试。"
             }

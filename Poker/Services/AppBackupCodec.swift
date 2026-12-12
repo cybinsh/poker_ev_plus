@@ -75,9 +75,13 @@ struct PokerBackupArchive: Codable, Equatable, Sendable {
     let sessions: [BackupSessionDTO]
     let settlements: [BackupSettlementDTO]
 
+    nonisolated static var defaultAppDisplayName: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "德州记"
+    }
+
     init(
         schemaVersion: Int = PokerBackupArchive.currentSchemaVersion,
-        appName: String = "德州记",
+        appName: String = PokerBackupArchive.defaultAppDisplayName,
         exportedAt: Date = Date(),
         profile: LocalUserProfile,
         sessions: [BackupSessionDTO],
@@ -138,7 +142,7 @@ enum AppBackupError: Error, LocalizedError, Equatable, Sendable {
         case .unsupportedVersion(let version):
             return "备份文件版本（v\(version)）高于当前 App 支持的版本，请更新 App 后再导入。"
         case .invalidFormat:
-            return "文件不是有效的德州记 JSON 备份文件，请检查后重试。"
+            return "文件不是有效的\(PokerBackupArchive.defaultAppDisplayName) JSON 备份文件，请检查后重试。"
         }
     }
 }
@@ -217,7 +221,7 @@ enum AppBackupCodec {
     ) throws -> URL {
         let data = try encode(archive)
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("德州记全量备份-\(dateStamp).json")
+            .appendingPathComponent("\(PokerBackupArchive.defaultAppDisplayName)全量备份-\(dateStamp).json")
         try data.write(to: url, options: .atomic)
         return url
     }

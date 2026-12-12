@@ -20,7 +20,7 @@
       "internalID" : "6701000001",
       "localizations" : [
         {
-          "description" : "请作者喝一杯咖啡，支持德州记持续维护。",
+          "description" : "请作者喝一杯咖啡，支持独立开发持续维护。",
           "displayName" : "请喝一杯咖啡",
           "locale" : "zh_CN"
         },
@@ -40,7 +40,7 @@
       "internalID" : "6701000002",
       "localizations" : [
         {
-          "description" : "请作者喝一杯奶茶，支持德州记持续打磨体验。",
+          "description" : "请作者喝一杯奶茶，支持持续打磨更好用的体验。",
           "displayName" : "请喝一杯奶茶",
           "locale" : "zh_CN"
         },
@@ -60,8 +60,8 @@
       "internalID" : "6701000003",
       "localizations" : [
         {
-          "description" : "请作者吃一顿大餐，支持德州记长期更新。",
-          "displayName" : "请吃一顿大餐",
+          "description" : "请作者吃一顿简餐，感谢支持长期更新。",
+          "displayName" : "请吃一顿简餐",
           "locale" : "zh_CN"
         },
         {
@@ -80,18 +80,18 @@
       "internalID" : "6701000004",
       "localizations" : [
         {
-          "description" : "给作者补一手买码，致谢传奇级支持。",
-          "displayName" : "给作者补一手买码",
+          "description" : "请作者吃一顿大餐，感谢对独立开发的慷慨支持。",
+          "displayName" : "超级支持者赞助",
           "locale" : "zh_CN"
         },
         {
-          "description" : "Sponsor a full buy-in for the developer.",
-          "displayName" : "Sponsor a Buy-In",
+          "description" : "Treat the indie developer to a generous feast.",
+          "displayName" : "Super Supporter Tip",
           "locale" : "en_US"
         }
       ],
-      "productID" : "com.chenyibo.Poker.tip.buyin",
-      "referenceName" : "Tip Buy-In",
+      "productID" : "com.chenyibo.Poker.tip.feast",
+      "referenceName" : "Tip Feast",
       "type" : "Consumable"
     }
   ],

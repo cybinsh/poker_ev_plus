@@ -211,10 +211,11 @@ final class AppLockManager {
         isAuthenticatingBiometrics = true
         defer { isAuthenticatingBiometrics = false }
 
+        let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "德州记"
         do {
             let success = try await context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: "解锁德州记，查看你的对局战绩与多人对局"
+                localizedReason: "解锁\(appName)，查看你的对局战绩与多人对局"
             )
             if success {
                 isDecoyMode = false

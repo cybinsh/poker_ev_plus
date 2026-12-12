@@ -199,7 +199,8 @@ enum SettlementEngine {
         blinds: String = "",
         players: [SettlementPlayerRecord],
         summary: SettlementSummary,
-        transfers: [TransferInstruction]
+        transfers: [TransferInstruction],
+        appName: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "德州记"
     ) -> String {
         var lines: [String] = []
         let loc = location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "对局记录" : location
@@ -242,7 +243,7 @@ enum SettlementEngine {
 
         lines.append("")
         lines.append("——")
-        lines.append("由「德州记」生成 · App Store 搜索「德州记」即可下载")
+        lines.append("由「\(appName)」生成 · App Store 搜索「\(appName)」即可下载")
 
         return lines.joined(separator: "\n")
     }

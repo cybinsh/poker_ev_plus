@@ -1,11 +1,22 @@
 import SwiftUI
 
+private enum HomeToolKind: String, Identifiable {
+    case equity
+    case callFold
+    case timer
+    case quickMath
+
+    var id: String { rawValue }
+}
+
 private struct HomeToolItem: Identifiable {
-    let id: String
+    let kind: HomeToolKind
     let title: String
     let subtitle: String
     let systemImage: String
     let tint: Color
+
+    var id: HomeToolKind { kind }
 }
 
 struct HomeView: View {
@@ -25,28 +36,28 @@ struct HomeView: View {
 
     private let toolItems: [HomeToolItem] = [
         HomeToolItem(
-            id: "equity",
+            kind: .equity,
             title: "胜率计算",
             subtitle: "翻前 / 翻后模拟",
             systemImage: "desktopcomputer",
             tint: .orange
         ),
         HomeToolItem(
-            id: "call_fold",
+            kind: .callFold,
             title: "Call / Fold",
             subtitle: "关键决策参考",
             systemImage: "sparkles",
             tint: .purple
         ),
         HomeToolItem(
-            id: "timer",
+            kind: .timer,
             title: "倒计时",
             subtitle: "回合 / 行动计时",
             systemImage: "timer",
             tint: .red
         ),
         HomeToolItem(
-            id: "quick_math",
+            kind: .quickMath,
             title: "德州速算",
             subtitle: "成牌 / 买花 / 胜率速查",
             systemImage: "percent",
@@ -116,7 +127,7 @@ struct HomeView: View {
 
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("德州记")
+                        Text(AppBranding.displayName)
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
 
@@ -141,7 +152,7 @@ struct HomeView: View {
             .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 5)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("德州记，点击播放徽标动效")
+        .accessibilityLabel("\(AppBranding.displayName)，点击播放徽标动效")
     }
 
     private func triggerEmblemTap() {
@@ -253,21 +264,15 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(toolItems) { item in
                     NavigationLink {
-                        if item.id == "equity" {
+                        switch item.kind {
+                        case .equity:
                             EquityCalculatorView()
-                        } else if item.id == "call_fold" {
+                        case .callFold:
                             CallFoldView()
-                        } else if item.id == "timer" {
+                        case .timer:
                             CountdownTimerView()
-                        } else if item.id == "quick_math" {
+                        case .quickMath:
                             QuickMathView()
-                        } else {
-                            FeaturePlaceholderView(
-                                title: item.title,
-                                subtitle: item.subtitle,
-                                systemImage: item.systemImage,
-                                tint: item.tint
-                            )
                         }
                     } label: {
                         VStack(spacing: 12) {

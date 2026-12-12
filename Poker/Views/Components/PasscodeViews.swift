@@ -27,7 +27,7 @@ struct PasscodeLockView: View {
                 VStack(spacing: 12) {
                     appIconBadge(size: 72, cornerRadius: 17)
 
-                    Text("德州记")
+                    Text(AppBranding.displayName)
                         .font(.system(.title2, design: .rounded, weight: .bold))
 
                     Text(errorMessage ?? subtitle)
@@ -122,7 +122,7 @@ struct PrivacyShieldView: View {
             VStack(spacing: 12) {
                 appIconBadge(size: 72, cornerRadius: 17)
 
-                Text("德州记")
+                Text(AppBranding.displayName)
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(.primary)
             }
@@ -154,9 +154,9 @@ enum PasscodeSheetMode: String, Identifiable {
 
     var navigationTitle: String {
         switch self {
-        case .enable: return "设置开屏密码"
-        case .change: return "修改开屏密码"
-        case .disable: return "关闭开屏密码"
+        case .enable: return "设置隐私密码"
+        case .change: return "修改隐私密码"
+        case .disable: return "关闭隐私密码"
         }
     }
 }
@@ -184,9 +184,9 @@ struct PasscodeSetupSheet: View {
     private var promptText: String {
         switch step {
         case .verifyCurrent:
-            return mode == .disable ? "请输入当前密码以关闭开屏锁" : "请先验证当前 4 位开屏密码"
+            return mode == .disable ? "请输入当前密码以关闭隐私锁" : "请先验证当前 4 位隐私密码"
         case .enterNew:
-            return mode == .change ? "请输入新的 4 位开屏密码" : "请设置 4 位数字开屏密码"
+            return mode == .change ? "请输入新的 4 位隐私密码" : "请设置 4 位数字隐私密码"
         case .confirmNew:
             return "请再次输入密码以确认"
         }
@@ -227,7 +227,7 @@ struct PasscodeSetupSheet: View {
                             .foregroundStyle(Color.accentColor)
                             .padding(.top, 1)
 
-                        Text("特殊密码提示：锁屏时输入 1234 可进入「空数据隐私模式」，不展示且不影响真实记录，因此 1234 不可设为常规开屏密码。")
+                        Text("特殊密码提示：锁屏时输入 1234 可进入「空数据隐私模式」，不展示且不影响真实记录，因此 1234 不可设为常规隐私密码。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -283,7 +283,7 @@ struct PasscodeSetupSheet: View {
                 PokerTheme.hapticImpact()
                 if mode == .disable {
                     appLock.disablePasscode()
-                    onCompleted("已关闭开屏密码。")
+                    onCompleted("已关闭隐私密码。")
                     dismiss()
                 } else {
                     enteredPin = ""
@@ -309,7 +309,7 @@ struct PasscodeSetupSheet: View {
             if pin == firstNewPin {
                 appLock.setPasscode(pin)
                 PokerTheme.hapticImpact()
-                onCompleted(mode == .change ? "已更新开屏密码。" : "已开启开屏密码，下次打开或切换回 App 时生效。")
+                onCompleted(mode == .change ? "已更新隐私密码。" : "已开启隐私密码，查看「战绩」或「统计」及从后台返回受保护页面时生效。")
                 dismiss()
             } else {
                 firstNewPin = ""

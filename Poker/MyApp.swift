@@ -17,14 +17,14 @@ final class AppModelContainerStore {
 
     private var persistentContainer: ModelContainer?
     private var decoyContainer: ModelContainer?
+    private(set) var didFallbackToMemory: Bool = false
 
     func container(isDecoyMode: Bool) -> ModelContainer {
         if isDecoyMode {
             if let existing = decoyContainer {
                 return existing
             }
-            let memoryConfig = ModelConfiguration(schema: Self.schema, isStoredInMemoryOnly: true)
-            let container = try! ModelContainer(for: Self.schema, configurations: [memoryConfig])
+            let container = makeInMemoryContainer()
             decoyContainer = container
             return container
         } else {
@@ -32,12 +32,27 @@ final class AppModelContainerStore {
             if let existing = persistentContainer {
                 return existing
             }
-            let container = try! ModelContainer(for: Self.schema)
+            let container: ModelContainer
+            do {
+                container = try ModelContainer(for: Self.schema)
+            } catch {
+                didFallbackToMemory = true
+                container = makeInMemoryContainer()
+            }
             #if DEBUG
             MockPokerData.seedIfEmpty(into: container.mainContext, isDecoyMode: false)
             #endif
             persistentContainer = container
             return container
+        }
+    }
+
+    private func makeInMemoryContainer() -> ModelContainer {
+        let memoryConfig = ModelConfiguration(schema: Self.schema, isStoredInMemoryOnly: true)
+        do {
+            return try ModelContainer(for: Self.schema, configurations: [memoryConfig])
+        } catch {
+            fatalError("Failed to create in-memory ModelContainer: \(error)")
         }
     }
 

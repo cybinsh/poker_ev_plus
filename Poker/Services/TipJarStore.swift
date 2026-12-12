@@ -6,7 +6,7 @@ enum TipTier: String, CaseIterable, Identifiable, Sendable {
     case coffee = "com.chenyibo.Poker.tip.coffee"
     case milkTea = "com.chenyibo.Poker.tip.milktea"
     case meal = "com.chenyibo.Poker.tip.meal"
-    case buyIn = "com.chenyibo.Poker.tip.buyin"
+    case feast = "com.chenyibo.Poker.tip.feast"
 
     var id: String { rawValue }
     var productID: String { rawValue }
@@ -20,7 +20,7 @@ enum TipTier: String, CaseIterable, Identifiable, Sendable {
         case .coffee: return "☕️"
         case .milkTea: return "🧋"
         case .meal: return "🍔"
-        case .buyIn: return "♠️"
+        case .feast: return "🥂"
         }
     }
 
@@ -28,17 +28,17 @@ enum TipTier: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .coffee: return "请喝一杯咖啡"
         case .milkTea: return "请喝一杯奶茶"
-        case .meal: return "请吃一顿大餐"
-        case .buyIn: return "给作者补一手买码"
+        case .meal: return "请吃一顿简餐"
+        case .feast: return "超级支持者赞助"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .coffee: return "给深夜改代码的作者续一口清醒 buff"
-        case .milkTea: return "支持德州记持续打磨更好用的体验"
-        case .meal: return "祝你今晚翻前手手 AA，池池收米"
-        case .buyIn: return "传奇桌友 All-in 支持，铭记在心"
+        case .coffee: return "给深夜写代码的作者续一口清醒 buff"
+        case .milkTea: return "支持持续打磨更好用的记录与统计体验"
+        case .meal: return "感谢认可，让独立开发更有动力长期更新"
+        case .feast: return "致敬慷慨支持，陪你一起把工具越做越好"
         }
     }
 
@@ -47,15 +47,64 @@ enum TipTier: String, CaseIterable, Identifiable, Sendable {
     }
 
     var thankYouMessage: String {
+        let appName = AppBranding.displayName
         switch self {
         case .coffee:
-            return "咖啡已收到！精神百倍继续迭代「德州记」，祝你今晚手气爆棚 ☕️"
+            return "咖啡已收到！精神百倍继续迭代「\(appName)」，祝你和朋友们玩得开心 ☕️"
         case .milkTea:
-            return "奶茶已续上！感谢你的慷慨支持，祝你在牌桌上稳稳盈利 🧋"
+            return "奶茶已续上！感谢你的慷慨支持，祝你每次聚会都状态在线 🧋"
         case .meal:
-            return "大餐安排上了！太感谢你的认可，祝你翻前手手 AA，翻后次次击中 🍔"
-        case .buyIn:
-            return "一手买码已入池！传奇级支持，祝你把把 Nuts、长红不断 ♠️"
+            return "简餐安排上了！非常感谢你的认可，我们会继续认真打磨每一个细节 🍔"
+        case .feast:
+            return "超级支持已收到！由衷感谢你的慷慨鼓励，祝你生活愉快、好运连连 🥂"
+        }
+    }
+}
+
+/// Pure, testable transaction accounting helper that guarantees idempotent tip counting
+/// and ensures refunded/revoked StoreKit transactions never increment `tipCount`.
+enum TipTransactionLedger {
+    struct Outcome: Equatable, Sendable {
+        let newTipCount: Int
+        let didCountNewTip: Bool
+        let didRevokeCountedTip: Bool
+    }
+
+    static let maxStoredTransactionIDs = 200
+
+    static func apply(
+        transactionID: UInt64,
+        isRevoked: Bool,
+        currentTipCount: Int,
+        processedIDs: inout [UInt64],
+        revokedIDs: inout [UInt64]
+    ) -> Outcome {
+        if isRevoked {
+            guard !revokedIDs.contains(transactionID) else {
+                return Outcome(newTipCount: currentTipCount, didCountNewTip: false, didRevokeCountedTip: false)
+            }
+            revokedIDs.append(transactionID)
+            trim(&revokedIDs)
+
+            if processedIDs.contains(transactionID) {
+                let updated = max(0, currentTipCount - 1)
+                return Outcome(newTipCount: updated, didCountNewTip: false, didRevokeCountedTip: true)
+            }
+            return Outcome(newTipCount: currentTipCount, didCountNewTip: false, didRevokeCountedTip: false)
+        }
+
+        if processedIDs.contains(transactionID) || revokedIDs.contains(transactionID) {
+            return Outcome(newTipCount: currentTipCount, didCountNewTip: false, didRevokeCountedTip: false)
+        }
+
+        processedIDs.append(transactionID)
+        trim(&processedIDs)
+        return Outcome(newTipCount: currentTipCount + 1, didCountNewTip: true, didRevokeCountedTip: false)
+    }
+
+    private static func trim(_ ids: inout [UInt64]) {
+        if ids.count > maxStoredTransactionIDs {
+            ids.removeFirst(ids.count - maxStoredTransactionIDs)
         }
     }
 }
@@ -72,11 +121,16 @@ final class TipJarStore {
 
     private enum Keys {
         static let tipCount = "poker.tipJar.count"
+        static let processedTransactionIDs = "poker.tipJar.processedTransactionIDs"
+        static let revokedTransactionIDs = "poker.tipJar.revokedTransactionIDs"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
     private var productsByID: [String: Product] = [:]
+    @ObservationIgnored private var processedTransactionIDs: [UInt64]
+    @ObservationIgnored private var revokedTransactionIDs: [UInt64]
     @ObservationIgnored nonisolated(unsafe) private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var unfinishedTask: Task<Void, Never>?
 
     private(set) var loadState: LoadState = .idle
     private(set) var purchasingTier: TipTier? = nil
@@ -92,11 +146,15 @@ final class TipJarStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.tipCount = max(0, defaults.integer(forKey: Keys.tipCount))
+        self.processedTransactionIDs = Self.loadIDs(from: defaults, key: Keys.processedTransactionIDs)
+        self.revokedTransactionIDs = Self.loadIDs(from: defaults, key: Keys.revokedTransactionIDs)
         startTransactionListener()
+        processUnfinishedTransactions()
     }
 
     deinit {
         updatesTask?.cancel()
+        unfinishedTask?.cancel()
     }
 
     func product(for tier: TipTier) -> Product? {
@@ -145,8 +203,7 @@ final class TipJarStore {
             switch result {
             case .success(let verification):
                 let transaction = try checkVerified(verification)
-                await transaction.finish()
-                recordSuccessfulTip(for: tier)
+                await finalizeTransaction(transaction, showThankYou: true)
             case .userCancelled:
                 break
             case .pending:
@@ -167,28 +224,64 @@ final class TipJarStore {
             for await result in Transaction.updates {
                 guard !Task.isCancelled else { break }
                 guard let self else { break }
-                await self.handleTransactionUpdate(result)
+                await self.handleTransactionUpdate(result, showThankYou: true)
             }
         }
     }
 
-    private func handleTransactionUpdate(_ verification: VerificationResult<Transaction>) async {
+    private func processUnfinishedTransactions() {
+        unfinishedTask?.cancel()
+        unfinishedTask = Task { [weak self] in
+            for await result in Transaction.unfinished {
+                guard !Task.isCancelled else { break }
+                guard let self else { break }
+                await self.handleTransactionUpdate(result, showThankYou: false)
+            }
+        }
+    }
+
+    private func handleTransactionUpdate(
+        _ verification: VerificationResult<Transaction>,
+        showThankYou: Bool
+    ) async {
         do {
             let transaction = try checkVerified(verification)
-            await transaction.finish()
-            if let tier = TipTier(rawValue: transaction.productID) {
-                recordSuccessfulTip(for: tier)
-            }
+            await finalizeTransaction(transaction, showThankYou: showThankYou)
         } catch {
             // Ignore unverified background updates without blocking the user.
         }
     }
 
-    private func recordSuccessfulTip(for tier: TipTier) {
-        tipCount += 1
+    private func finalizeTransaction(_ transaction: Transaction, showThankYou: Bool) async {
+        await transaction.finish()
+        guard let tier = TipTier(rawValue: transaction.productID) else { return }
+
+        let outcome = TipTransactionLedger.apply(
+            transactionID: transaction.id,
+            isRevoked: transaction.revocationDate != nil,
+            currentTipCount: tipCount,
+            processedIDs: &processedTransactionIDs,
+            revokedIDs: &revokedTransactionIDs
+        )
+
+        tipCount = outcome.newTipCount
         defaults.set(tipCount, forKey: Keys.tipCount)
-        PokerTheme.hapticSuccess()
-        thankYouTier = tier
+        Self.saveIDs(processedTransactionIDs, to: defaults, key: Keys.processedTransactionIDs)
+        Self.saveIDs(revokedTransactionIDs, to: defaults, key: Keys.revokedTransactionIDs)
+
+        if outcome.didCountNewTip && showThankYou {
+            PokerTheme.hapticSuccess()
+            thankYouTier = tier
+        }
+    }
+
+    private static func loadIDs(from defaults: UserDefaults, key: String) -> [UInt64] {
+        let strings = defaults.stringArray(forKey: key) ?? []
+        return strings.compactMap(UInt64.init)
+    }
+
+    private static func saveIDs(_ ids: [UInt64], to defaults: UserDefaults, key: String) {
+        defaults.set(ids.map(String.init), forKey: key)
     }
 
     private enum StoreError: Error {

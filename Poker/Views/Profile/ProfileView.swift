@@ -22,7 +22,7 @@ struct ProfileView: View {
     @State private var statusBanner: String? = nil
     @State private var passcodeSheetMode: PasscodeSheetMode? = nil
 
-    private let contactEmail = "cybinsh@126.com"
+    private let contactEmail = AppBranding.contactEmail
 
     private var activeProfile: LocalUserProfile {
         appLock.isDecoyMode ? LocalUserProfile() : preferences.userProfile
@@ -97,7 +97,7 @@ struct ProfileView: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将清空本机 \(sessions.count) 场个人战绩、\(settlements.count) 局多人对局及个人档案（开屏密码与偏好设置不受影响）。此操作无法撤销，建议先备份 JSON。")
+                Text("将清空本机 \(sessions.count) 场个人战绩、\(settlements.count) 局多人对局及个人档案（隐私密码与偏好设置不受影响）。此操作无法撤销，建议先备份 JSON。")
             }
         }
     }
@@ -123,27 +123,9 @@ struct ProfileView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-
-                            if !appLock.isDecoyMode && tipJar.tipCount > 0 {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "cup.and.saucer.fill")
-                                        .font(.system(size: 10, weight: .semibold))
-                                    Text("支持者")
-                                        .font(.caption2.weight(.semibold))
-                                }
-                                .foregroundStyle(.orange)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(Color.orange.opacity(0.14))
-                                )
-                            }
-                        }
+                        Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
 
                         if !activeProfile.trimmedBio.isEmpty {
                             Text(activeProfile.trimmedBio)
@@ -171,7 +153,7 @@ struct ProfileView: View {
         Section {
             if appLock.isPasscodeEnabled {
                 HStack {
-                    Label("开屏密码", systemImage: "lock.fill")
+                    Label("隐私密码", systemImage: "lock.fill")
                     Spacer()
                     Text("已开启")
                         .font(.subheadline)
@@ -187,7 +169,7 @@ struct ProfileView: View {
                 Button {
                     passcodeSheetMode = .change
                 } label: {
-                    Label("修改开屏密码", systemImage: "key.fill")
+                    Label("修改隐私密码", systemImage: "key.fill")
                 }
 
                 Button {
@@ -200,19 +182,19 @@ struct ProfileView: View {
                 Button(role: .destructive) {
                     passcodeSheetMode = .disable
                 } label: {
-                    Label("关闭开屏密码", systemImage: "lock.open")
+                    Label("关闭隐私密码", systemImage: "lock.open")
                 }
             } else {
                 Button {
                     passcodeSheetMode = .enable
                 } label: {
-                    Label("开启 4 位开屏密码", systemImage: "lock.badge.plus")
+                    Label("开启 4 位隐私密码", systemImage: "lock.badge.plus")
                 }
             }
         } header: {
             Text("安全与隐私")
         } footer: {
-            Text("开启后，每次打开 App 或从后台切回都需要验证密码，并在多任务切换视图中自动遮蔽隐私内容。")
+            Text("开启后，查看「战绩」与「统计」及从后台返回受保护页面时需要验证密码，并在多任务切换视图中自动遮蔽隐私内容。密码仅保存在本机，若遗忘需卸载重装 App。")
         }
     }
 
@@ -292,32 +274,34 @@ struct ProfileView: View {
 
     private var supportSection: some View {
         Section {
-            NavigationLink {
-                TipJarView()
-            } label: {
-                HStack(spacing: 8) {
-                    Label {
-                        Text("打赏作者")
-                    } icon: {
-                        Image(systemName: "cup.and.saucer.fill")
-                            .foregroundStyle(.orange)
-                    }
-                    Spacer()
-                    if !appLock.isDecoyMode && tipJar.tipCount > 0 {
-                        Text("已支持 \(tipJar.tipCount) 次")
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(Color.orange.opacity(0.14))
-                            )
-                    } else {
-                        Text("请喝杯咖啡")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+            if !appLock.isDecoyMode {
+                NavigationLink {
+                    TipJarView()
+                } label: {
+                    HStack(spacing: 8) {
+                        Label {
+                            Text("打赏作者")
+                        } icon: {
+                            Image(systemName: "cup.and.saucer.fill")
+                                .foregroundStyle(.orange)
+                        }
+                        Spacer()
+                        if tipJar.tipCount > 0 {
+                            Text("已支持 \(tipJar.tipCount) 次")
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.orange.opacity(0.14))
+                                )
+                        } else {
+                            Text("请喝杯咖啡")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -332,6 +316,21 @@ struct ProfileView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            NavigationLink {
+                PrivacyPolicyView()
+            } label: {
+                Label("隐私说明", systemImage: "hand.raised")
+            }
+
+            HStack {
+                Label("版本信息", systemImage: "info.circle")
+                Spacer()
+                Text("v\(AppBranding.versionText)")
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
         } header: {
             Text("支持与反馈")
@@ -492,5 +491,58 @@ private struct ContactUsView: View {
             try? await Task.sleep(for: .seconds(2))
             didCopyEmail = false
         }
+    }
+}
+
+private struct PrivacyPolicyView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                policyBlock(
+                    title: "1. 本地存储，无账号注册",
+                    body: "「\(AppBranding.displayName)」是一款纯本地记录与统计工具。你的个人档案、战绩记录、多人对局及隐私密码均仅保存在你自己的设备本地，不会上传至开发者服务器。"
+                )
+
+                policyBlock(
+                    title: "2. 系统权限说明",
+                    body: "• 面容 ID / 触控 ID：仅在开启隐私密码后用于本机快速解锁，生物特征信息由 Apple 系统安全处理，本应用无法获取。\n• 照片（仅添加权限）：仅在你主动点击保存对局结算长图到相册时使用，本应用不会读取你相册中的任何现有照片。"
+                )
+
+                policyBlock(
+                    title: "3. 数据导出与删除",
+                    body: "你可以随时在「我的 → 数据管理」中导出全量 JSON 备份，或一键清除本机全部战绩、多人对局与个人档案数据。"
+                )
+
+                policyBlock(
+                    title: "4. 应用内购买（自愿打赏）",
+                    body: "「打赏作者」采用 Apple 官方 StoreKit 应用内购买完成，交易与支付信息全部由 Apple 处理，本应用不会收集你的银行卡、账单或身份信息。"
+                )
+
+                policyBlock(
+                    title: "5. 联系我们",
+                    body: "如对隐私政策有任何疑问，欢迎发送邮件至 \(AppBranding.contactEmail)。"
+                )
+            }
+            .padding(16)
+        }
+        .background(PokerTheme.groupedBackground)
+        .navigationTitle("隐私说明")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private func policyBlock(title: String, body: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.primary)
+            Text(body)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineSpacing(3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pokerCard(padding: 16)
     }
 }
