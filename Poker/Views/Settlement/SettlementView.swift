@@ -1,148 +1,39 @@
 import SwiftUI
 import SwiftData
 
-struct SettlementView: View {
-    let sessions: [PokerSession]
+struct SettlementListContentView: View {
     let settlements: [GameSettlement]
+    let onRequestNewSettlement: () -> Void
+    let onDuplicateSettlement: (GameSettlement) -> Void
+    let onDeleteSettlement: (GameSettlement) -> Void
 
-    @Environment(\.modelContext) private var modelContext
-    @Environment(AppLockManager.self) private var appLock
-
-    @State private var navigationPath: [UUID] = []
-    @State private var pendingSettlement: GameSettlement? = nil
-    @State private var showNewTableSheet: Bool = false
     @State private var settlementToDelete: GameSettlement? = nil
 
-    /// Only suggest non-empty locations that already exist in historical settlements.
-    private var suggestedLocations: [String] {
-        var seen: Set<String> = []
-        var result: [String] = []
-        for table in settlements {
-            let trimmed = table.location.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
-            seen.insert(trimmed)
-            result.append(trimmed)
-        }
-        return result
-    }
-
-    private var suggestedBlinds: [String] {
-        PokerAnalyticsEngine.suggestedBlinds(from: sessions.map(\.record))
-    }
-
-    /// Players from the most recent saved settlement (deduplicated, preserving order).
-    private var lastGamePlayerCandidates: [SelectablePlayerCandidate] {
-        guard let latest = settlements.first else { return [] }
-        var seen: Set<String> = []
-        var result: [SelectablePlayerCandidate] = []
-        for player in latest.sortedPlayers {
-            let trimmed = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
-            seen.insert(trimmed)
-            result.append(SelectablePlayerCandidate(name: trimmed, isMe: player.isMe))
-        }
-        return result
-    }
-
-    /// Additional historical players from earlier settlements, sorted by frequency.
-    private var otherHistoricalPlayerCandidates: [SelectablePlayerCandidate] {
-        let lastNames = Set(lastGamePlayerCandidates.map(\.name))
-        var counts: [String: Int] = [:]
-        var isMeMap: [String: Bool] = [:]
-
-        for table in settlements.dropFirst() {
-            for player in table.sortedPlayers {
-                let trimmed = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty, !lastNames.contains(trimmed) else { continue }
-                counts[trimmed, default: 0] += 1
-                if player.isMe { isMeMap[trimmed] = true }
-            }
-        }
-
-        return counts.sorted {
-            if $0.value != $1.value { return $0.value > $1.value }
-            return $0.key < $1.key
-        }.map { name, _ in
-            SelectablePlayerCandidate(name: name, isMe: isMeMap[name] ?? false)
-        }
-    }
-
     var body: some View {
-        NavigationStack(path: $navigationPath) {
-            Group {
-                if settlements.isEmpty {
-                    emptyHistoryView
-                } else {
-                    historyListView
-                }
+        Group {
+            if settlements.isEmpty {
+                emptyHistoryView
+            } else {
+                historyListView
             }
-            .pokerPageNavigationBar(title: "大富翁 · 结算") {
-                Button {
-                    PokerTheme.hapticImpact()
-                    showNewTableSheet = true
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                }
-                .accessibilityLabel("新建大富翁结算")
+        }
+        .alert(
+            "确认删除这场大富翁结算？",
+            isPresented: Binding(
+                get: { settlementToDelete != nil },
+                set: { if !$0 { settlementToDelete = nil } }
+            ),
+            presenting: settlementToDelete
+        ) { target in
+            Button("删除", role: .destructive) {
+                onDeleteSettlement(target)
+                settlementToDelete = nil
             }
-            .navigationDestination(for: UUID.self) { id in
-                if let target = resolveSettlement(id: id) {
-                    SettlementDetailView(
-                        settlement: target,
-                        sessions: sessions,
-                        suggestedLocations: suggestedLocations,
-                        suggestedBlinds: suggestedBlinds,
-                        lastGamePlayerCandidates: lastGamePlayerCandidates,
-                        otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
-                        onSaveAndPersist: { saveAndPersist($0) },
-                        onDeleteSettlement: { deleteSettlement($0) }
-                    )
-                } else {
-                    EmptyStateView(
-                        title: "该对局已删除",
-                        subtitle: "请返回历史结算列表查看其他对局。"
-                    )
-                    .padding(16)
-                    .background(PokerTheme.groupedBackground)
-                }
+            Button("取消", role: .cancel) {
+                settlementToDelete = nil
             }
-            .sheet(isPresented: $showNewTableSheet) {
-                NewSettlementSheet(
-                    existingSettlement: nil,
-                    suggestedLocations: suggestedLocations,
-                    suggestedBlinds: suggestedBlinds,
-                    lastGamePlayers: lastGamePlayerCandidates,
-                    otherHistoricalPlayers: otherHistoricalPlayerCandidates
-                ) { date, location, blinds, defaultBuyIn, durationHours, initialPlayers in
-                    createSettlement(
-                        date: date,
-                        location: location,
-                        blinds: blinds,
-                        defaultBuyIn: defaultBuyIn,
-                        durationHours: durationHours,
-                        initialPlayers: initialPlayers
-                    )
-                }
-            }
-            .alert(
-                "确认删除这场大富翁结算？",
-                isPresented: Binding(
-                    get: { settlementToDelete != nil },
-                    set: { if !$0 { settlementToDelete = nil } }
-                ),
-                presenting: settlementToDelete
-            ) { target in
-                Button("删除", role: .destructive) {
-                    deleteSettlement(target)
-                    settlementToDelete = nil
-                }
-                Button("取消", role: .cancel) {
-                    settlementToDelete = nil
-                }
-            } message: { target in
-                Text("\(target.displayTitle) 的大富翁结算记录和本地存档文件将被删除，无法撤销。")
-            }
+        } message: { target in
+            Text("\(target.displayTitle) 的大富翁结算记录和本地存档文件将被删除，无法撤销。")
         }
     }
 
@@ -156,7 +47,7 @@ struct SettlementView: View {
                 buttonTitle: "新建大富翁结算",
                 action: {
                     PokerTheme.hapticImpact()
-                    showNewTableSheet = true
+                    onRequestNewSettlement()
                 }
             )
             .padding(.horizontal, 16)
@@ -240,7 +131,7 @@ struct SettlementView: View {
                     Spacer()
                     Button {
                         PokerTheme.hapticImpact()
-                        duplicateSettlement(settlement)
+                        onDuplicateSettlement(settlement)
                     } label: {
                         Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
                             .font(.caption.weight(.semibold))
@@ -267,7 +158,7 @@ struct SettlementView: View {
             if !settlement.players.isEmpty {
                 Button {
                     PokerTheme.hapticImpact()
-                    duplicateSettlement(settlement)
+                    onDuplicateSettlement(settlement)
                 } label: {
                     Label("复制人员", systemImage: "doc.on.doc")
                 }
@@ -311,8 +202,102 @@ struct SettlementView: View {
                     .fill(color.opacity(0.14))
             )
     }
+}
 
-    // MARK: - Helpers & Persistence
+struct SettlementView: View {
+    let sessions: [PokerSession]
+    let settlements: [GameSettlement]
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppLockManager.self) private var appLock
+
+    @State private var navigationPath: [UUID] = []
+    @State private var pendingSettlement: GameSettlement? = nil
+    @State private var showNewTableSheet: Bool = false
+
+    private var suggestedLocations: [String] {
+        SettlementCreationHelper.suggestedLocations(from: settlements)
+    }
+
+    private var suggestedBlinds: [String] {
+        SettlementCreationHelper.suggestedBlinds(from: sessions)
+    }
+
+    private var lastGamePlayerCandidates: [SelectablePlayerCandidate] {
+        SettlementCreationHelper.lastGamePlayerCandidates(from: settlements)
+    }
+
+    private var otherHistoricalPlayerCandidates: [SelectablePlayerCandidate] {
+        SettlementCreationHelper.otherHistoricalPlayerCandidates(from: settlements)
+    }
+
+    var body: some View {
+        NavigationStack(path: $navigationPath) {
+            SettlementListContentView(
+                settlements: settlements,
+                onRequestNewSettlement: { showNewTableSheet = true },
+                onDuplicateSettlement: duplicateSettlement,
+                onDeleteSettlement: deleteSettlement
+            )
+            .pokerPageNavigationBar(title: "大富翁 · 结算") {
+                Button {
+                    PokerTheme.hapticImpact()
+                    showNewTableSheet = true
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                }
+                .accessibilityLabel("新建大富翁结算")
+            }
+            .navigationDestination(for: UUID.self) { id in
+                if let target = resolveSettlement(id: id) {
+                    SettlementDetailView(
+                        settlement: target,
+                        sessions: sessions,
+                        suggestedLocations: suggestedLocations,
+                        suggestedBlinds: suggestedBlinds,
+                        lastGamePlayerCandidates: lastGamePlayerCandidates,
+                        otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
+                        onSaveAndPersist: { settlement in
+                            SettlementCreationHelper.saveAndPersist(
+                                settlement,
+                                context: modelContext,
+                                isDecoyMode: appLock.isDecoyMode
+                            )
+                        },
+                        onDeleteSettlement: { settlement in
+                            deleteSettlement(settlement)
+                        }
+                    )
+                } else {
+                    EmptyStateView(
+                        title: "该对局已删除",
+                        subtitle: "请返回历史结算列表查看其他对局。"
+                    )
+                    .padding(16)
+                    .background(PokerTheme.groupedBackground)
+                }
+            }
+            .sheet(isPresented: $showNewTableSheet) {
+                NewSettlementSheet(
+                    existingSettlement: nil,
+                    suggestedLocations: suggestedLocations,
+                    suggestedBlinds: suggestedBlinds,
+                    lastGamePlayers: lastGamePlayerCandidates,
+                    otherHistoricalPlayers: otherHistoricalPlayerCandidates
+                ) { date, location, blinds, defaultBuyIn, durationHours, initialPlayers in
+                    createSettlement(
+                        date: date,
+                        location: location,
+                        blinds: blinds,
+                        defaultBuyIn: defaultBuyIn,
+                        durationHours: durationHours,
+                        initialPlayers: initialPlayers
+                    )
+                }
+            }
+        }
+    }
 
     private func resolveSettlement(id: UUID) -> GameSettlement? {
         if let found = settlements.first(where: { $0.id == id }) {
@@ -324,22 +309,6 @@ struct SettlementView: View {
         return nil
     }
 
-    private func saveAndPersist(_ settlement: GameSettlement) {
-        try? modelContext.save()
-        guard !appLock.isDecoyMode else { return }
-        let snapshot = SettlementDiskStore.buildSnapshot(
-            id: settlement.id,
-            date: settlement.date,
-            location: settlement.location,
-            blinds: settlement.blinds,
-            defaultBuyIn: settlement.defaultBuyIn,
-            durationHours: settlement.durationHours,
-            syncedSessionID: settlement.syncedSessionID,
-            players: settlement.playerRecords
-        )
-        _ = try? SettlementDiskStore.save(snapshot: snapshot)
-    }
-
     private func createSettlement(
         date: Date,
         location: String,
@@ -348,37 +317,18 @@ struct SettlementView: View {
         durationHours: Double,
         initialPlayers: [SelectablePlayerCandidate]
     ) {
-        let newTable = GameSettlement(
+        let created = SettlementCreationHelper.createSettlement(
             date: date,
-            createdAt: Date(),
             location: location,
             blinds: blinds,
             defaultBuyIn: defaultBuyIn,
-            durationHours: durationHours
+            durationHours: durationHours,
+            initialPlayers: initialPlayers,
+            context: modelContext,
+            isDecoyMode: appLock.isDecoyMode
         )
-        modelContext.insert(newTable)
-
-        var hasAssignedMe = false
-        for (index, candidate) in initialPlayers.enumerated() {
-            let markAsMe = candidate.isMe && !hasAssignedMe
-            if markAsMe { hasAssignedMe = true }
-
-            let player = SettlementPlayer(
-                name: candidate.name,
-                buyIn: defaultBuyIn,
-                cashOut: defaultBuyIn,
-                adjustment: 0,
-                isMe: markAsMe,
-                orderIndex: index
-            )
-            player.settlement = newTable
-            newTable.players.append(player)
-            modelContext.insert(player)
-        }
-
-        saveAndPersist(newTable)
-        pendingSettlement = newTable
-        navigationPath = [newTable.id]
+        pendingSettlement = created
+        navigationPath = [created.id]
     }
 
     private func duplicateSettlement(_ source: GameSettlement) {
@@ -401,10 +351,10 @@ struct SettlementView: View {
         if pendingSettlement?.id == deletedID {
             pendingSettlement = nil
         }
-        modelContext.delete(settlement)
-        try? modelContext.save()
-        if !appLock.isDecoyMode {
-            SettlementDiskStore.delete(id: deletedID)
-        }
+        SettlementCreationHelper.deleteSettlement(
+            settlement,
+            context: modelContext,
+            isDecoyMode: appLock.isDecoyMode
+        )
     }
 }

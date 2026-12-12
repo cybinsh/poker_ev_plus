@@ -5,6 +5,22 @@ struct HistoryView: View {
     let sessions: [PokerSession]
     let onAddTap: () -> Void
     let onEditSession: (PokerSession) -> Void
+    private let externalSortOption: Binding<HistorySortOption>?
+    let embeddedInHub: Bool
+
+    init(
+        sessions: [PokerSession],
+        onAddTap: @escaping () -> Void,
+        onEditSession: @escaping (PokerSession) -> Void,
+        sortOption: Binding<HistorySortOption>? = nil,
+        embeddedInHub: Bool = false
+    ) {
+        self.sessions = sessions
+        self.onAddTap = onAddTap
+        self.onEditSession = onEditSession
+        self.externalSortOption = sortOption
+        self.embeddedInHub = embeddedInHub
+    }
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
@@ -12,8 +28,16 @@ struct HistoryView: View {
 
     @State private var searchText: String = ""
     @State private var outcomeFilter: OutcomeFilter = .all
-    @State private var sortOption: HistorySortOption = .dateDescending
+    @State private var internalSortOption: HistorySortOption = .dateDescending
     @State private var sessionToDelete: PokerSession? = nil
+
+    private var activeSortOption: HistorySortOption {
+        externalSortOption?.wrappedValue ?? internalSortOption
+    }
+
+    private var sortOptionBinding: Binding<HistorySortOption> {
+        externalSortOption ?? $internalSortOption
+    }
 
     private var allRecords: [SessionRecord] {
         sessions.map(\.record)
@@ -38,7 +62,7 @@ struct HistoryView: View {
             return true
         }
 
-        switch sortOption {
+        switch activeSortOption {
         case .dateDescending:
             return matched.sorted { !SessionRecord.chronologicalComparator($0.record, $1.record) }
         case .profitDescending:
@@ -68,64 +92,72 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if sessions.isEmpty {
-                    ScrollView {
-                        EmptyStateView(
-                            title: "暂无历史战绩",
-                            subtitle: "点击右上角 + 记下你的第一场对局记录。",
-                            buttonTitle: "新增战绩",
-                            action: onAddTap
-                        )
-                        .padding(16)
-                    }
-                    .background(PokerTheme.groupedBackground)
-                } else {
-                    historyList
-                }
-            }
-            .searchable(text: $searchText, prompt: "搜索地点、棋盘倍率或备注")
-            .pokerPageNavigationBar(title: "大富翁 · 战绩") {
-                Menu {
-                    Picker("排序方式", selection: $sortOption) {
-                        ForEach(HistorySortOption.allCases) { option in
-                            Text(option.rawValue).tag(option)
+        if embeddedInHub {
+            mainContent
+        } else {
+            NavigationStack {
+                mainContent
+                    .pokerPageNavigationBar(title: "大富翁 · 战绩") {
+                        Menu {
+                            Picker("排序方式", selection: sortOptionBinding) {
+                                ForEach(HistorySortOption.allCases) { option in
+                                    Text(option.rawValue).tag(option)
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "arrow.up.arrow.down.circle")
                         }
-                    }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle")
-                }
-                .accessibilityLabel("排序")
+                        .accessibilityLabel("排序")
 
-                Button {
-                    PokerTheme.hapticImpact()
-                    onAddTap()
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                }
-                .accessibilityLabel("新增战绩")
+                        Button {
+                            PokerTheme.hapticImpact()
+                            onAddTap()
+                        } label: {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title3)
+                        }
+                        .accessibilityLabel("新增战绩")
+                    }
             }
-            .alert(
-                "确认删除这条战绩？",
-                isPresented: Binding(
-                    get: { sessionToDelete != nil },
-                    set: { if !$0 { sessionToDelete = nil } }
-                ),
-                presenting: sessionToDelete
-            ) { session in
-                Button("删除", role: .destructive) {
-                    modelContext.delete(session)
-                    try? modelContext.save()
-                    sessionToDelete = nil
+        }
+    }
+
+    private var mainContent: some View {
+        Group {
+            if sessions.isEmpty {
+                ScrollView {
+                    EmptyStateView(
+                        title: "暂无历史战绩",
+                        subtitle: "点击右上角 + 记下你的第一场对局记录。",
+                        buttonTitle: "新增战绩",
+                        action: onAddTap
+                    )
+                    .padding(16)
                 }
-                Button("取消", role: .cancel) {
-                    sessionToDelete = nil
-                }
-            } message: { session in
-                Text("\(PokerFormatters.fullDate(session.date)) · \(session.location)（\(PokerFormatters.signedCurrency(session.netProfit))）删除后无法撤销。")
+                .background(PokerTheme.groupedBackground)
+            } else {
+                historyList
             }
+        }
+        .searchable(text: $searchText, prompt: "搜索地点、棋盘倍率或备注")
+        .alert(
+            "确认删除这条战绩？",
+            isPresented: Binding(
+                get: { sessionToDelete != nil },
+                set: { if !$0 { sessionToDelete = nil } }
+            ),
+            presenting: sessionToDelete
+        ) { session in
+            Button("删除", role: .destructive) {
+                modelContext.delete(session)
+                try? modelContext.save()
+                sessionToDelete = nil
+            }
+            Button("取消", role: .cancel) {
+                sessionToDelete = nil
+            }
+        } message: { session in
+            Text("\(PokerFormatters.fullDate(session.date)) · \(session.location)（\(PokerFormatters.signedCurrency(session.netProfit))）删除后无法撤销。")
         }
     }
 
@@ -157,7 +189,7 @@ struct HistoryView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
-            } else if sortOption == .dateDescending {
+            } else if activeSortOption == .dateDescending {
                 ForEach(groupedByMonth, id: \.monthKey) { group in
                     Section {
                         ForEach(group.sessions) { session in
@@ -187,7 +219,7 @@ struct HistoryView: View {
                         sessionNavigationRow(session)
                     }
                 } header: {
-                    Text("\(sortOption.rawValue) · 共 \(filteredSessions.count) 场")
+                    Text("\(activeSortOption.rawValue) · 共 \(filteredSessions.count) 场")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .textCase(nil)
