@@ -180,7 +180,7 @@ struct ContentView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("新建银行结算")
+        .accessibilityLabel("新建多人结算")
         .padding(.bottom, 6)
     }
     #endif

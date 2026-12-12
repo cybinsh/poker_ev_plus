@@ -51,8 +51,8 @@ struct AnalyticsView: View {
                 LazyVStack(spacing: 16) {
                     if sessions.isEmpty {
                         EmptyStateView(
-                            title: "暂无大富翁统计数据",
-                            subtitle: "录入大富翁对局战绩后，这里将展示月度对比、胜率分析、地点与棋盘倍率拆解。",
+                            title: "暂无统计数据",
+                            subtitle: "录入对局战绩后，这里将展示累计曲线、月度对比、胜率分析、地点与档位拆解。",
                             buttonTitle: "新增战绩",
                             action: onAddTap
                         )
@@ -81,7 +81,7 @@ struct AnalyticsView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "大富翁 · 统计") {
+            .pokerPageNavigationBar(title: "统计") {
                 Button(action: onSettingsTap) {
                     Image(systemName: "gearshape")
                 }
@@ -111,7 +111,7 @@ struct AnalyticsView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
-                Text("累计净资产")
+                Text("累计净分")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
 
@@ -140,7 +140,7 @@ struct AnalyticsView: View {
 
             HStack(spacing: 0) {
                 heroMiniMetric(
-                    title: "时均净值",
+                    title: "时均净分",
                     value: PokerFormatters.signedHourly(metrics.hourlyRate),
                     color: PokerTheme.profitColor(
                         for: metrics.hourlyRate,
@@ -163,7 +163,7 @@ struct AnalyticsView: View {
                     .frame(height: 32)
 
                 heroMiniMetric(
-                    title: "场均资产",
+                    title: "场均净分",
                     value: PokerFormatters.signedCurrency(metrics.averageProfitPerSession, forceOneDecimal: true),
                     color: PokerTheme.profitColor(
                         for: metrics.averageProfitPerSession,

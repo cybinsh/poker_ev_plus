@@ -32,7 +32,7 @@ struct PasscodeLockView: View {
                             .foregroundStyle(Color.accentColor)
                     }
 
-                    Text("大富翁EV+")
+                    Text("EV+")
                         .font(.system(.title2, design: .rounded, weight: .bold))
 
                     Text(errorMessage ?? "请输入 4 位开屏密码")
@@ -134,7 +134,7 @@ struct PrivacyShieldView: View {
                         .foregroundStyle(Color.accentColor)
                 }
 
-                Text("大富翁EV+")
+                Text("EV+")
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(.primary)
             }

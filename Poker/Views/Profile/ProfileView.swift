@@ -8,7 +8,7 @@ struct ProfileView: View {
                     NavigationLink {
                         FeaturePlaceholderView(
                             title: "登录 / 注册",
-                            subtitle: "登录后可同步个人战绩与多端大富翁数据。",
+                            subtitle: "登录后可同步个人战绩与多端数据。",
                             systemImage: "person.crop.circle.fill",
                             tint: .accentColor
                         )
@@ -79,7 +79,7 @@ struct ProfileView: View {
                     NavigationLink {
                         FeaturePlaceholderView(
                             title: "给 App 评分",
-                            subtitle: "喜欢大富翁EV+的话，欢迎在 App Store 给我们留下好评。",
+                            subtitle: "喜欢 EV+ 的话，欢迎在 App Store 给我们留下好评。",
                             systemImage: "star.fill",
                             tint: .orange
                         )

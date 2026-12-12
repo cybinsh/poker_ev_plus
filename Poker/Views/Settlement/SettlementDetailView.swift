@@ -63,14 +63,14 @@ struct SettlementDetailView: View {
             .padding(.vertical, 12)
         }
         .background(PokerTheme.groupedBackground)
-        .navigationTitle("大富翁银行结算")
+        .navigationTitle("多人结算")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("大富翁银行结算")
+                Text("多人结算")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -197,7 +197,7 @@ struct SettlementDetailView: View {
 
             HStack(spacing: 0) {
                 summaryColumn(
-                    title: "银行发放",
+                    title: "总初始分",
                     value: PokerFormatters.plainCurrency(summary.totalBuyIn),
                     color: .primary
                 )
@@ -205,7 +205,7 @@ struct SettlementDetailView: View {
                 Divider().frame(height: 32)
 
                 summaryColumn(
-                    title: "终盘总资产",
+                    title: "总结算分",
                     value: PokerFormatters.plainCurrency(summary.totalCashOut),
                     color: .primary
                 )
@@ -247,8 +247,8 @@ struct SettlementDetailView: View {
         }
         switch summary.discrepancyState {
         case .balanced: return "差额"
-        case .shortage: return "银行缺口"
-        case .surplus: return "银行盈余"
+        case .shortage: return "分差缺口"
+        case .surplus: return "分差盈余"
         }
     }
 
@@ -282,7 +282,7 @@ struct SettlementDetailView: View {
             HStack(spacing: 8) {
                 Image(systemName: "person.badge.plus")
                     .foregroundStyle(.secondary)
-                Text("在下方添加本场大富翁玩家并记录起始与终盘资产")
+                Text("在下方添加本场玩家并记录初始分与结算分")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -292,18 +292,18 @@ struct SettlementDetailView: View {
                     .foregroundStyle(.green)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.hasAdjustments ? "已按比例配平，全桌资产守恒" : "银行台账完全对齐")
+                    Text(summary.hasAdjustments ? "已按比例配平，全员总分已平" : "总分已平，无需配平")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
 
                     if summary.hasAdjustments {
                         switch summary.discrepancyState {
                         case .shortage(let amount):
-                            Text("原银行缺口 \(PokerFormatters.plainCurrency(amount))，已由正收益玩家按比例平摊")
+                            Text("原分差缺口 \(PokerFormatters.plainCurrency(amount))，已由正收益玩家按比例平摊")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         case .surplus(let amount):
-                            Text("原银行盈余 \(PokerFormatters.plainCurrency(amount))，已按比例分给负收益玩家")
+                            Text("原分差盈余 \(PokerFormatters.plainCurrency(amount))，已按比例分给负收益玩家")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         case .balanced:
@@ -331,7 +331,7 @@ struct SettlementDetailView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
-                        Text("终盘总资产比银行发放多出 \(PokerFormatters.plainCurrency(amount))（银行台账缺口），可由正收益玩家按比例平摊。")
+                        Text("总结算分比总初始分多出 \(PokerFormatters.plainCurrency(amount))（分差缺口），可由正收益玩家按比例平摊。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -352,7 +352,7 @@ struct SettlementDetailView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
                             .foregroundStyle(.blue)
-                        Text("银行发放比终盘总资产多出 \(PokerFormatters.plainCurrency(amount))（银行台账盈余），可按比例分给负收益玩家。")
+                        Text("总初始分比总结算分多出 \(PokerFormatters.plainCurrency(amount))（分差盈余），可按比例分给负收益玩家。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -382,7 +382,7 @@ struct SettlementDetailView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("全员资产")
+                Text("全员积分")
                     .font(.headline)
                 Spacer()
                 Button {
@@ -506,7 +506,7 @@ struct SettlementDetailView: View {
                             }
                         }
 
-                        Text("起 \(PokerFormatters.plainCurrency(player.buyIn)) · 终 \(PokerFormatters.plainCurrency(player.cashOut))")
+                        Text("初 \(PokerFormatters.plainCurrency(player.buyIn)) · 结 \(PokerFormatters.plainCurrency(player.cashOut))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -523,7 +523,7 @@ struct SettlementDetailView: View {
                 settlement.clearAdjustments()
                 onSaveAndPersist(settlement)
             } label: {
-                Text("+1轮")
+                Text("+1份")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)
@@ -567,7 +567,7 @@ struct SettlementDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("最简银行清账")
+                    Text("最简结算方案")
                         .font(.headline)
                     Text("共 \(transfers.count) 笔玩家间划转即可完成本局结算")
                         .font(.caption)

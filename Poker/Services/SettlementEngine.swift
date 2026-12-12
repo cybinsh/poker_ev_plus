@@ -202,24 +202,24 @@ enum SettlementEngine {
         transfers: [TransferInstruction]
     ) -> String {
         var lines: [String] = []
-        let loc = location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "大富翁对局" : location
-        let headerSuffix = blinds.isEmpty ? "" : " · 倍率 \(blinds)"
-        lines.append("🎩 \(PokerFormatters.fullDate(date)) \(loc)\(headerSuffix) 大富翁银行结算单")
-        lines.append("银行发放：\(PokerFormatters.plainCurrency(summary.totalBuyIn)) ｜ 终盘总资产：\(PokerFormatters.plainCurrency(summary.totalCashOut))")
+        let loc = location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "对局记录" : location
+        let headerSuffix = blinds.isEmpty ? "" : " · 档位 \(blinds)"
+        lines.append("📋 \(PokerFormatters.fullDate(date)) \(loc)\(headerSuffix) 对局结算单")
+        lines.append("总初始分：\(PokerFormatters.plainCurrency(summary.totalBuyIn)) ｜ 总结算分：\(PokerFormatters.plainCurrency(summary.totalCashOut))")
 
         if summary.hasAdjustments {
             switch summary.discrepancyState {
             case .shortage(let amount):
-                lines.append("配平说明：银行台账缺口 \(PokerFormatters.plainCurrency(amount))，已由正收益玩家按比例分摊")
+                lines.append("配平说明：分差缺口 \(PokerFormatters.plainCurrency(amount))，已由正收益玩家按比例分摊")
             case .surplus(let amount):
-                lines.append("配平说明：银行台账盈余 \(PokerFormatters.plainCurrency(amount))，已按比例分给负收益玩家")
+                lines.append("配平说明：分差盈余 \(PokerFormatters.plainCurrency(amount))，已按比例分给负收益玩家")
             case .balanced:
                 break
             }
         }
 
         lines.append("")
-        lines.append("【全员资产战绩】")
+        lines.append("【全员战绩】")
         let sorted = players.sorted { $0.finalNet > $1.finalNet }
         for player in sorted {
             let netText = PokerFormatters.signedCurrency(player.finalNet)
@@ -227,15 +227,15 @@ enum SettlementEngine {
             let outText = PokerFormatters.plainCurrency(player.cashOut)
             if player.hasAdjustment {
                 let adjText = PokerFormatters.signedCurrency(player.adjustment)
-                lines.append("• \(player.name)：\(netText)（起\(buyText) / 终\(outText)，配平\(adjText)）")
+                lines.append("• \(player.name)：\(netText)（初\(buyText) / 结\(outText)，配平\(adjText)）")
             } else {
-                lines.append("• \(player.name)：\(netText)（起\(buyText) / 终\(outText)）")
+                lines.append("• \(player.name)：\(netText)（初\(buyText) / 结\(outText)）")
             }
         }
 
         if !transfers.isEmpty {
             lines.append("")
-            lines.append("【最简银行清账方案】")
+            lines.append("【最简结算方案】")
             for t in transfers {
                 lines.append("• \(t.fromName) → \(t.toName)：\(PokerFormatters.plainCurrency(t.amount))")
             }

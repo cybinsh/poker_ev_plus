@@ -8,7 +8,7 @@ enum RecordsRoute: Hashable {
 
 enum RecordsSegment: String, CaseIterable, Identifiable {
     case personal = "个人战绩"
-    case settlement = "银行结算"
+    case settlement = "多人结算"
 
     var id: String { rawValue }
 }
@@ -82,7 +82,7 @@ struct RecordsHubView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "大富翁 · 战绩") {
+            .pokerPageNavigationBar(title: "战绩") {
                 if segment == .personal {
                     Menu {
                         Picker("排序方式", selection: $historySortOption) {
@@ -111,7 +111,7 @@ struct RecordsHubView: View {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
                     }
-                    .accessibilityLabel("新建大富翁结算")
+                    .accessibilityLabel("新建多人结算")
                 }
             }
             .navigationDestination(for: RecordsRoute.self) { route in
@@ -154,7 +154,7 @@ struct RecordsHubView: View {
                     } else {
                         EmptyStateView(
                             title: "该对局已删除",
-                            subtitle: "请返回银行结算列表查看其他对局。"
+                            subtitle: "请返回多人结算列表查看其他对局。"
                         )
                         .padding(16)
                         .background(PokerTheme.groupedBackground)

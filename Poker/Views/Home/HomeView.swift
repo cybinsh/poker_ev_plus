@@ -51,7 +51,7 @@ struct HomeView: View {
                 .padding(.vertical, 14)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "大富翁EV+") {
+            .pokerPageNavigationBar(title: "首页") {
                 EmptyView()
             }
         }
@@ -78,7 +78,7 @@ struct HomeView: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
 
-                    Text("快速记录个人大富翁对局与净资产变化")
+                    Text("快速记录个人对局与积分变动")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

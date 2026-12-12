@@ -96,7 +96,7 @@ struct SessionEditorView: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? "编辑大富翁战绩" : "新增大富翁战绩")
+            .navigationTitle(isEditing ? "编辑战绩" : "新增战绩")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -130,8 +130,8 @@ struct SessionEditorView: View {
                     directAmountText = formatEditableNumber(abs(net))
                 }
             }
-            .alert("追加银行补给", isPresented: $showRebuyAlert) {
-                TextField("输入本次补给资产", text: $rebuyAmountText)
+            .alert("追加初始分", isPresented: $showRebuyAlert) {
+                TextField("输入本次追加分值", text: $rebuyAmountText)
                     #if os(iOS)
                     .keyboardType(.decimalPad)
                     #endif
@@ -147,7 +147,7 @@ struct SessionEditorView: View {
                     rebuyAmountText = ""
                 }
             } message: {
-                Text("将自动累加到当前起始资产（当前：\(PokerFormatters.plainCurrency(parsedBuyIn ?? 0))）")
+                Text("将自动累加到当前初始分（当前：\(PokerFormatters.plainCurrency(parsedBuyIn ?? 0))）")
             }
             .alert("确认删除这条战绩？", isPresented: $showDeleteConfirmation) {
                 Button("删除", role: .destructive) {
@@ -184,7 +184,7 @@ struct SessionEditorView: View {
                 livePreviewRow(net: net, hourly: computedHourlyRate)
             }
         } header: {
-            Text("本场资产变动")
+            Text("本场积分变动")
         }
     }
 
@@ -214,7 +214,7 @@ struct SessionEditorView: View {
             }
             .buttonStyle(.plain)
 
-            TextField("输入净资产变动（0 代表平局）", text: $directAmountText)
+            TextField("输入净分变动（0 代表平局）", text: $directAmountText)
                 .font(.system(.title2, design: .rounded, weight: .bold))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
@@ -228,7 +228,7 @@ struct SessionEditorView: View {
     private var buyInCashOutInputs: some View {
         Group {
             HStack(spacing: 10) {
-                Text("起始资产")
+                Text("初始分")
                     .font(.body)
                 Spacer()
                 TextField("0", text: $buyInText)
@@ -244,7 +244,7 @@ struct SessionEditorView: View {
                     rebuyAmountText = ""
                     showRebuyAlert = true
                 } label: {
-                    Text("+ 补给")
+                    Text("+ 追加")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -257,7 +257,7 @@ struct SessionEditorView: View {
             }
 
             HStack(spacing: 10) {
-                Text("终盘资产")
+                Text("结算分")
                     .font(.body)
                 Spacer()
                 TextField("0", text: $cashOutText)
@@ -281,7 +281,7 @@ struct SessionEditorView: View {
 
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("本场净资产")
+                Text("本场净分")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let hourly {
@@ -303,7 +303,7 @@ struct SessionEditorView: View {
     }
 
     private var sessionInfoSection: some View {
-        Section("大富翁对局信息") {
+        Section("对局信息") {
             DatePicker("日期", selection: $date, displayedComponents: .date)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -340,7 +340,7 @@ struct SessionEditorView: View {
                 HStack {
                     Text("地点")
                     Spacer()
-                    TextField("如：桌游馆、朋友家", text: $location)
+                    TextField("如：活动室、朋友家", text: $location)
                         .multilineTextAlignment(.trailing)
                 }
 
@@ -363,7 +363,7 @@ struct SessionEditorView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("棋盘倍率")
+                    Text("对局档位")
                     Spacer()
                     TextField("如：2/4", text: $blinds)
                         .monospacedDigit()
@@ -389,7 +389,7 @@ struct SessionEditorView: View {
 
     private var notesSection: some View {
         Section("备注（选填）") {
-            TextField("记录关键地段交易、垄断策略或大富翁复盘心得…", text: $notes, axis: .vertical)
+            TextField("记录关键节点、决策复盘或心得笔记…", text: $notes, axis: .vertical)
                 .lineLimit(3...6)
         }
     }

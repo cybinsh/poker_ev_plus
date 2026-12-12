@@ -140,7 +140,7 @@ final class PrivacyShieldController {
 
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = "大富翁EV+"
+        titleLabel.text = "EV+"
         titleLabel.textColor = .label
         titleLabel.textAlignment = .center
         if let roundedDescriptor = UIFont.preferredFont(forTextStyle: .title2)

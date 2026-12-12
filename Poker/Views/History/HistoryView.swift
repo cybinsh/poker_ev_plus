@@ -97,7 +97,7 @@ struct HistoryView: View {
         } else {
             NavigationStack {
                 mainContent
-                    .pokerPageNavigationBar(title: "大富翁 · 战绩") {
+                    .pokerPageNavigationBar(title: "战绩") {
                         Menu {
                             Picker("排序方式", selection: sortOptionBinding) {
                                 ForEach(HistorySortOption.allCases) { option in
@@ -139,7 +139,7 @@ struct HistoryView: View {
                 historyList
             }
         }
-        .searchable(text: $searchText, prompt: "搜索地点、棋盘倍率或备注")
+        .searchable(text: $searchText, prompt: "搜索地点、对局档位或备注")
         .alert(
             "确认删除这条战绩？",
             isPresented: Binding(

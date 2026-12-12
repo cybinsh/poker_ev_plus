@@ -116,13 +116,13 @@ struct SettingsView: View {
                         }
                     }
 
-                    Picker("默认棋盘倍率", selection: $prefs.defaultBlinds) {
+                    Picker("默认对局档位", selection: $prefs.defaultBlinds) {
                         ForEach(blindOptions, id: \.self) { blind in
                             Text(blind).tag(blind)
                         }
                     }
                 } header: {
-                    Text("大富翁快速记录默认值")
+                    Text("快速记录默认值")
                 }
 
                 Section {
@@ -151,7 +151,7 @@ struct SettingsView: View {
                     if let statusBanner {
                         Text(statusBanner)
                     } else {
-                        Text("所有大富翁对局与银行结算数据均安全保存在本机，可随时导出 CSV 备份。")
+                        Text("所有对局战绩与多人结算数据均安全保存在本机，可随时导出 CSV 备份。")
                     }
                 }
             }

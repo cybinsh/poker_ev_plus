@@ -67,7 +67,7 @@ struct CumulativeProfitChartCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("累计资产走势")
+                    Text("累计净分走势")
                         .font(.headline)
 
                     if let point = selectedPoint {

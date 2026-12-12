@@ -18,7 +18,7 @@ struct SettlementListContentView: View {
             }
         }
         .alert(
-            "确认删除这场大富翁结算？",
+            "确认删除这场多人结算？",
             isPresented: Binding(
                 get: { settlementToDelete != nil },
                 set: { if !$0 { settlementToDelete = nil } }
@@ -33,7 +33,7 @@ struct SettlementListContentView: View {
                 settlementToDelete = nil
             }
         } message: { target in
-            Text("\(target.displayTitle) 的大富翁结算记录和本地存档文件将被删除，无法撤销。")
+            Text("\(target.displayTitle) 的结算记录和本地存档文件将被删除，无法撤销。")
         }
     }
 
@@ -42,9 +42,9 @@ struct SettlementListContentView: View {
     private var emptyHistoryView: some View {
         ScrollView {
             EmptyStateView(
-                title: "还没有大富翁结算记录",
-                subtitle: "新建一场大富翁多人银行结算，记录每位玩家的起始资产与终盘资产，银行盘点不平时一键按比例配平并生成最简划转方案。",
-                buttonTitle: "新建大富翁结算",
+                title: "还没有多人结算记录",
+                subtitle: "新建一场多人结算，记录每位玩家的初始分与结算分，总分不平时一键按比例配平并生成最简结算方案。",
+                buttonTitle: "新建多人结算",
                 action: {
                     PokerTheme.hapticImpact()
                     onRequestNewSettlement()
@@ -64,7 +64,7 @@ struct SettlementListContentView: View {
                 }
             } header: {
                 HStack {
-                    Text("历史大富翁结算 · 共 \(settlements.count) 局")
+                    Text("历史多人结算 · 共 \(settlements.count) 局")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -106,7 +106,7 @@ struct SettlementListContentView: View {
                             }
                         }
 
-                        Text("\(summary.playerCount) 人 · 银行发放 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
+                        Text("\(summary.playerCount) 人 · 总初始分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -239,7 +239,7 @@ struct SettlementView: View {
                 onDuplicateSettlement: duplicateSettlement,
                 onDeleteSettlement: deleteSettlement
             )
-            .pokerPageNavigationBar(title: "大富翁 · 结算") {
+            .pokerPageNavigationBar(title: "结算") {
                 Button {
                     PokerTheme.hapticImpact()
                     showNewTableSheet = true
@@ -247,7 +247,7 @@ struct SettlementView: View {
                     Image(systemName: "plus.circle.fill")
                         .font(.title3)
                 }
-                .accessibilityLabel("新建大富翁结算")
+                .accessibilityLabel("新建多人结算")
             }
             .navigationDestination(for: RecordsRoute.self) { route in
                 switch route {

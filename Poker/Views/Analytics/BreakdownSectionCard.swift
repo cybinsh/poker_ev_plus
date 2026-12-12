@@ -78,7 +78,7 @@ struct BlindsBreakdownCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("按棋盘倍率分析")
+            Text("按对局档位分析")
                 .font(.headline)
 
             VStack(spacing: 0) {
