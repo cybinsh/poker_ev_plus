@@ -11,6 +11,18 @@ private struct HomeToolItem: Identifiable {
 struct HomeView: View {
     let onStartGameTap: () -> Void
 
+    @State private var emblemPatternIndex: Int = 0
+    @State private var emblemPulse: Bool = false
+    @State private var pulseResetTask: Task<Void, Never>? = nil
+
+    private static let emblemPatterns: [[CGFloat]] = [
+        [16, 26, 21, 36],
+        [32, 18, 34, 22],
+        [20, 36, 16, 30],
+        [36, 24, 32, 18],
+        [24, 30, 36, 26]
+    ]
+
     private let toolItems: [HomeToolItem] = [
         HomeToolItem(
             id: "equity",
@@ -68,79 +80,109 @@ struct HomeView: View {
     // MARK: - Minimalist Geek Showcase Banner
 
     private var showcaseBanner: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.06, green: 0.08, blue: 0.12),
-                            Color(red: 0.10, green: 0.14, blue: 0.20)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+        Button {
+            triggerEmblemTap()
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.06, green: 0.08, blue: 0.12),
+                                Color(red: 0.10, green: 0.14, blue: 0.20)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
-                )
 
-            // Subtle emerald-cyan ambient glow behind geek bar emblem
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            Color(red: 0.16, green: 0.80, blue: 0.58).opacity(0.24),
-                            Color.clear
-                        ],
-                        center: .center,
-                        startRadius: 2,
-                        endRadius: 72
+                // Subtle emerald-cyan ambient glow behind geek bar emblem
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color(red: 0.16, green: 0.80, blue: 0.58).opacity(emblemPulse ? 0.46 : 0.24),
+                                Color.clear
+                            ],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 72
+                        )
                     )
-                )
-                .frame(width: 144, height: 144)
-                .offset(x: 124, y: 0)
+                    .frame(width: 144, height: 144)
+                    .scaleEffect(emblemPulse ? 1.18 : 1.0)
+                    .offset(x: 124, y: 0)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: emblemPulse)
 
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("德州记")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("德州记")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
 
-                    Text("牌桌决策 · 多人结算 · 战绩统计")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.white.opacity(0.76))
-                        .lineLimit(1)
+                        Text("牌桌决策 · 多人结算 · 战绩统计")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.white.opacity(0.76))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    geekBarsEmblem
                 }
-
-                Spacer(minLength: 8)
-
-                geekBarsEmblem
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.white.opacity(emblemPulse ? 0.18 : 0.09), lineWidth: 0.8)
+            )
+            .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 5)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.8)
-        )
-        .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 5)
+        .buttonStyle(.plain)
+        .accessibilityLabel("德州记，点击播放徽标动效")
+    }
+
+    private func triggerEmblemTap() {
+        PokerTheme.hapticImpact()
+        emblemPatternIndex = (emblemPatternIndex + 1) % Self.emblemPatterns.count
+        emblemPulse = true
+        pulseResetTask?.cancel()
+        pulseResetTask = Task {
+            try? await Task.sleep(for: .milliseconds(210))
+            guard !Task.isCancelled else { return }
+            emblemPulse = false
+        }
     }
 
     private var geekBarsEmblem: some View {
-        HStack(alignment: .bottom, spacing: 5) {
-            geekBar(height: 16, opacity: 0.45)
-            geekBar(height: 26, opacity: 0.68)
-            geekBar(height: 21, opacity: 0.56)
-            geekBar(height: 36, opacity: 1.0)
+        let heights = Self.emblemPatterns[emblemPatternIndex]
+        return HStack(alignment: .bottom, spacing: 5) {
+            ForEach(0..<heights.count, id: \.self) { index in
+                let height = heights[index]
+                let normalizedOpacity = 0.42 + Double((height - 16) / 20) * 0.58
+                geekBar(height: height, opacity: min(max(normalizedOpacity, 0.42), 1.0))
+                    .animation(
+                        .spring(response: 0.34, dampingFraction: 0.54)
+                            .delay(Double(index) * 0.032),
+                        value: emblemPatternIndex
+                    )
+            }
         }
+        .frame(height: 36, alignment: .bottom)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(Color.white.opacity(emblemPulse ? 0.11 : 0.06))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.6)
+                        .strokeBorder(Color.white.opacity(emblemPulse ? 0.22 : 0.08), lineWidth: 0.6)
                 )
         )
+        .scaleEffect(emblemPulse ? 1.08 : 1.0)
+        .animation(.spring(response: 0.26, dampingFraction: 0.58), value: emblemPulse)
         .accessibilityHidden(true)
     }
 
