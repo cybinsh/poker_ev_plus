@@ -235,11 +235,12 @@ struct RecordsHubView: View {
         let candidates = source.sortedPlayers.map {
             SelectablePlayerCandidate(name: $0.name, isMe: $0.isMe)
         }
+        let perHand = source.defaultBuyIn > 0 ? source.defaultBuyIn : 200
         let created = SettlementCreationHelper.createSettlement(
             date: Date(),
             location: source.location,
             blinds: source.blinds,
-            defaultBuyIn: source.defaultBuyIn,
+            defaultBuyIn: perHand,
             durationHours: source.durationHours,
             initialPlayers: candidates,
             context: modelContext,

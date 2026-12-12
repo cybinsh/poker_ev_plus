@@ -127,65 +127,90 @@ struct SettlementListContentView: View {
             return "进行中"
         }()
 
-        return NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(barColor)
-                    .frame(width: 3.5, height: 38)
+        return VStack(alignment: .leading, spacing: 8) {
+            NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(barColor)
+                        .frame(width: 3.5, height: 38)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(trimmedLocation.isEmpty ? slashDate : trimmedLocation)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(trimmedLocation.isEmpty ? slashDate : trimmedLocation)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
 
-                        Text("\(summary.playerCount) 人")
-                            .font(.caption2.weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(PokerTheme.tertiaryBackground)
-                            )
-                    }
-
-                    HStack(spacing: 5) {
-                        if !trimmedLocation.isEmpty {
-                            Text(slashDate)
-                            Text("·")
+                            Text("\(summary.playerCount) 人")
+                                .font(.caption2.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(PokerTheme.tertiaryBackground)
+                                )
                         }
-                        Text(durationText)
-                    }
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
 
-                    if !playerNamesPreview.isEmpty {
-                        Text(playerNamesPreview)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                VStack(alignment: .trailing, spacing: 4) {
-                    if let meRecord {
-                        Text(PokerFormatters.signedCurrency(meRecord.finalNet))
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(barColor)
+                        HStack(spacing: 5) {
+                            if !trimmedLocation.isEmpty {
+                                Text(slashDate)
+                                Text("·")
+                            }
+                            Text(durationText)
+                        }
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                     }
 
-                    statusPill(summary: summary)
+                    Spacer(minLength: 8)
+
+                    VStack(alignment: .trailing, spacing: 4) {
+                        if let meRecord {
+                            Text(PokerFormatters.signedCurrency(meRecord.finalNet))
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(barColor)
+                        }
+
+                        statusPill(summary: summary)
+                    }
                 }
             }
-            .padding(.vertical, 4)
+
+            if !settlement.players.isEmpty {
+                Divider()
+                    .opacity(0.45)
+
+                HStack(alignment: .center, spacing: 8) {
+                    Text(playerNamesPreview.isEmpty ? "\(settlement.players.count) 位玩家" : playerNamesPreview)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 6)
+
+                    Button {
+                        PokerTheme.hapticImpact()
+                        onDuplicateSettlement(settlement)
+                    } label: {
+                        Label("复制开新局", systemImage: "doc.on.doc")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.12))
+                            )
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
         }
+        .padding(.vertical, 4)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 settlementToDelete = settlement
@@ -453,11 +478,12 @@ struct SettlementView: View {
         let candidates = source.sortedPlayers.map {
             SelectablePlayerCandidate(name: $0.name, isMe: $0.isMe)
         }
+        let perHand = source.defaultBuyIn > 0 ? source.defaultBuyIn : 200
         createSettlement(
             date: Date(),
             location: source.location,
             blinds: source.blinds,
-            defaultBuyIn: source.defaultBuyIn,
+            defaultBuyIn: perHand,
             durationHours: source.durationHours,
             initialPlayers: candidates
         )
