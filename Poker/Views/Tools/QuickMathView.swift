@@ -166,11 +166,6 @@ struct QuickMathView: View {
 
                             Spacer(minLength: 6)
 
-                            Text(item.ratioText)
-                                .font(.system(.caption2, design: .rounded, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-
                             Text(formatPercent(item.probability))
                                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                                 .monospacedDigit()
@@ -261,14 +256,14 @@ struct QuickMathView: View {
                 ringGaugeCard(
                     title: "翻牌 → 河牌",
                     probability: calc.flopToRiver,
-                    subline: "4x 估 \(formatPercent(calc.ruleOf4Estimate)) · \(String(format: "%.1f:1", calc.flopToRiverOddsAgainst))",
+                    subline: "4x 估 \(formatPercent(calc.ruleOf4Estimate))",
                     color: Color.accentColor
                 )
 
                 ringGaugeCard(
                     title: "转牌 → 河牌",
                     probability: calc.turnToRiver,
-                    subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate)) · \(String(format: "%.1f:1", calc.turnToRiverOddsAgainst))",
+                    subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate))",
                     color: .orange
                 )
             }
