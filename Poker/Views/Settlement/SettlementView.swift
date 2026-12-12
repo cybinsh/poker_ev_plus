@@ -196,15 +196,18 @@ struct SettlementListContentView: View {
                         PokerTheme.hapticImpact()
                         onDuplicateSettlement(settlement)
                     } label: {
-                        Label("复制开新局", systemImage: "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.12))
-                            )
+                        HStack(spacing: 4) {
+                            Image(systemName: "doc.on.doc")
+                            Text("复制开新局")
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Color.accentColor.opacity(0.12))
+                        )
                     }
                     .buttonStyle(.borderless)
                 }
