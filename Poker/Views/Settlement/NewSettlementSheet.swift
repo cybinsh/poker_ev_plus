@@ -32,13 +32,13 @@ struct NewSettlementSheet: View {
     @State private var date: Date = Date()
     @State private var location: String = ""
     @State private var blinds: String = "2/4"
-    @State private var defaultBuyInText: String = "400"
+    @State private var defaultBuyInText: String = "200"
     @State private var durationText: String = "4"
     @State private var selectedPlayerNames: Set<String> = []
     @State private var includeDefaultMeWhenNoHistory: Bool = true
     @State private var didInitialize: Bool = false
 
-    private let buyInPresets: [Double] = [200, 400, 500, 1000, 2000]
+    private let buyInPresets: [Double] = [200, 400, 800, 2000, 4000]
 
     private var allCandidates: [SelectablePlayerCandidate] {
         lastGamePlayers + otherHistoricalPlayers
@@ -46,7 +46,7 @@ struct NewSettlementSheet: View {
 
     private var parsedDefaultBuyIn: Double {
         let cleaned = defaultBuyInText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
-        return max(Double(cleaned) ?? 400, 1)
+        return max(Double(cleaned) ?? 200, 1)
     }
 
     private var parsedDuration: Double {
@@ -205,7 +205,7 @@ struct NewSettlementSheet: View {
                     durationText = abs(preferences.defaultDurationHours.rounded() - preferences.defaultDurationHours) < 0.01
                         ? "\(Int(preferences.defaultDurationHours.rounded()))"
                         : String(format: "%.1f", preferences.defaultDurationHours)
-                    defaultBuyInText = "400"
+                    defaultBuyInText = "200"
                     // Pre-select players from the most recent table for 1-tap start
                     selectedPlayerNames = Set(lastGamePlayers.map(\.name))
                 }

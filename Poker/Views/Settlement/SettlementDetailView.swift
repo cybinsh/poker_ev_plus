@@ -52,7 +52,7 @@ struct SettlementDetailView: View {
     #endif
 
     private var effectivePerHand: Double {
-        settlement.defaultBuyIn > 0 ? settlement.defaultBuyIn : 400
+        settlement.defaultBuyIn > 0 ? settlement.defaultBuyIn : 200
     }
 
     var body: some View {
@@ -322,45 +322,45 @@ struct SettlementDetailView: View {
 
     // MARK: - Top Selector: 每手
 
+    private static let perHandPresets: [Double] = [200, 400, 800, 2000, 4000]
+
     private func perHandSelectorBar(perHand: Double) -> some View {
-        let isPerHand200 = abs(perHand - 200) < 0.001
-        let isPerHand400 = abs(perHand - 400) < 0.001
-        let isCustomPerHand = !isPerHand200 && !isPerHand400
+        let isPresetSelected = Self.perHandPresets.contains { abs($0 - perHand) < 0.001 }
+        let isCustomPerHand = !isPresetSelected
 
         return VStack(spacing: 8) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Text("每手")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
-                selectorChip(title: "200", selected: isPerHand200 && !showCustomPerHandEditor) {
-                    showCustomPerHandEditor = false
-                    if focusedField == .customPerHand { focusedField = nil }
-                    updatePerHandBuyIn(to: 200)
-                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Self.perHandPresets, id: \.self) { preset in
+                            let selected = abs(perHand - preset) < 0.001 && !showCustomPerHandEditor
+                            selectorChip(title: "\(Int(preset))", selected: selected) {
+                                showCustomPerHandEditor = false
+                                if focusedField == .customPerHand { focusedField = nil }
+                                updatePerHandBuyIn(to: preset)
+                            }
+                        }
 
-                selectorChip(title: "400", selected: isPerHand400 && !showCustomPerHandEditor) {
-                    showCustomPerHandEditor = false
-                    if focusedField == .customPerHand { focusedField = nil }
-                    updatePerHandBuyIn(to: 400)
-                }
-
-                selectorChip(
-                    title: isCustomPerHand ? "自定义 \(PokerFormatters.plainCurrency(perHand))" : "自定义",
-                    selected: isCustomPerHand || showCustomPerHandEditor
-                ) {
-                    withAnimation(.snappy(duration: 0.2)) {
-                        showCustomPerHandEditor.toggle()
+                        selectorChip(
+                            title: isCustomPerHand ? "自定义 \(PokerFormatters.plainCurrency(perHand))" : "自定义",
+                            selected: isCustomPerHand || showCustomPerHandEditor
+                        ) {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                showCustomPerHandEditor.toggle()
+                            }
+                            if showCustomPerHandEditor {
+                                customPerHandText = Self.formatEditableNumber(perHand)
+                                focusedField = .customPerHand
+                            } else if focusedField == .customPerHand {
+                                focusedField = nil
+                            }
+                        }
                     }
-                    if showCustomPerHandEditor {
-                        customPerHandText = Self.formatEditableNumber(perHand)
-                        focusedField = .customPerHand
-                    } else if focusedField == .customPerHand {
-                        focusedField = nil
-                    }
                 }
-
-                Spacer(minLength: 0)
             }
 
             if showCustomPerHandEditor {
@@ -1608,26 +1608,47 @@ private struct SettlementShareCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // Header Banner
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center) {
-                    Text("德州记 · 多人对局结算单")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.accentColor)
+            // Branded Header (App Icon + App Name + Slogan)
+            HStack(alignment: .center, spacing: 11) {
+                Image("AppLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+                    )
 
-                    Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("德州记")
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.primary)
 
-                    Text(statusText)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(statusColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(statusColor.opacity(0.14))
-                        )
+                    Text("牌桌决策 · 多人结算 · 战绩统计")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
+                Spacer(minLength: 6)
+
+                Text(statusText)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(statusColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(statusColor.opacity(0.14))
+                    )
+            }
+
+            Divider()
+                .opacity(0.6)
+
+            // Game Metadata
+            VStack(alignment: .leading, spacing: 6) {
                 Text(title)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.primary)
@@ -1774,8 +1795,8 @@ private struct SettlementShareCardView: View {
 
             HStack {
                 Spacer()
-                Text("由「德州记」生成")
-                    .font(.caption2)
+                Text("德州记 · 多人对局结算单")
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
             }

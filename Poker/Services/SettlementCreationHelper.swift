@@ -144,7 +144,7 @@ enum SettlementCreationHelper {
             date: Date(),
             location: "",
             blinds: preferredBlinds,
-            defaultBuyIn: 400,
+            defaultBuyIn: 200,
             durationHours: preferences.defaultDurationHours,
             initialPlayers: initialPlayers,
             context: context,
