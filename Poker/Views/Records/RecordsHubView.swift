@@ -124,6 +124,9 @@ struct RecordsHubView: View {
                         sessions: sessions,
                         onAddTap: onAddSessionTap,
                         onEditSession: onEditSession,
+                        onSelectSession: { session in
+                            navigationPath.append(.session(session.id))
+                        },
                         sortOption: $historySortOption,
                         embeddedInHub: true
                     )
@@ -131,6 +134,9 @@ struct RecordsHubView: View {
 
                     SettlementListContentView(
                         settlements: visibleSettlements,
+                        onSelectSettlement: { settlement in
+                            navigationPath.append(.settlement(settlement.id))
+                        },
                         onRequestNewSettlement: onRequestNewSettlement,
                         onDuplicateSettlement: duplicateSettlement,
                         onDeleteSettlement: deleteSettlement
@@ -145,6 +151,9 @@ struct RecordsHubView: View {
                         sessions: sessions,
                         onAddTap: onAddSessionTap,
                         onEditSession: onEditSession,
+                        onSelectSession: { session in
+                            navigationPath.append(.session(session.id))
+                        },
                         sortOption: $historySortOption,
                         embeddedInHub: true
                     )
@@ -154,6 +163,9 @@ struct RecordsHubView: View {
 
                     SettlementListContentView(
                         settlements: visibleSettlements,
+                        onSelectSettlement: { settlement in
+                            navigationPath.append(.settlement(settlement.id))
+                        },
                         onRequestNewSettlement: onRequestNewSettlement,
                         onDuplicateSettlement: duplicateSettlement,
                         onDeleteSettlement: deleteSettlement

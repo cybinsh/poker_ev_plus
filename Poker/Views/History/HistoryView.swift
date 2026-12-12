@@ -5,6 +5,7 @@ struct HistoryView: View {
     let sessions: [PokerSession]
     let onAddTap: () -> Void
     let onEditSession: (PokerSession) -> Void
+    let onSelectSession: ((PokerSession) -> Void)?
     private let externalSortOption: Binding<HistorySortOption>?
     let embeddedInHub: Bool
 
@@ -12,12 +13,14 @@ struct HistoryView: View {
         sessions: [PokerSession],
         onAddTap: @escaping () -> Void,
         onEditSession: @escaping (PokerSession) -> Void,
+        onSelectSession: ((PokerSession) -> Void)? = nil,
         sortOption: Binding<HistorySortOption>? = nil,
         embeddedInHub: Bool = false
     ) {
         self.sessions = sessions
         self.onAddTap = onAddTap
         self.onEditSession = onEditSession
+        self.onSelectSession = onSelectSession
         self.externalSortOption = sortOption
         self.embeddedInHub = embeddedInHub
     }
@@ -28,6 +31,8 @@ struct HistoryView: View {
 
     @State private var internalSortOption: HistorySortOption = .dateDescending
     @State private var sessionToDelete: PokerSession? = nil
+    @State private var standaloneSelectedSession: PokerSession? = nil
+    @State private var suppressTapUntil: Date = .distantPast
 
     private var activeSortOption: HistorySortOption {
         externalSortOption?.wrappedValue ?? internalSortOption
@@ -93,6 +98,13 @@ struct HistoryView: View {
                                 .font(.title3)
                         }
                         .accessibilityLabel("新增战绩")
+                    }
+                    .navigationDestination(item: $standaloneSelectedSession) { session in
+                        SessionDetailView(
+                            session: session,
+                            allRecords: allRecords,
+                            onEdit: { onEditSession(session) }
+                        )
                     }
             }
         }
@@ -187,25 +199,34 @@ struct HistoryView: View {
     }
 
     private func sessionNavigationRow(_ session: PokerSession) -> some View {
-        Group {
-            if embeddedInHub {
-                NavigationLink(value: RecordsRoute.session(session.id)) {
-                    SessionRowView(record: session.record)
-                        .padding(.vertical, 2)
-                }
+        Button {
+            guard sessionToDelete == nil, Date() >= suppressTapUntil else { return }
+            if let onSelectSession {
+                onSelectSession(session)
             } else {
-                NavigationLink {
-                    SessionDetailView(
-                        session: session,
-                        allRecords: allRecords,
-                        onEdit: { onEditSession(session) }
-                    )
-                } label: {
-                    SessionRowView(record: session.record)
-                        .padding(.vertical, 2)
-                }
+                standaloneSelectedSession = session
             }
+        } label: {
+            HStack(spacing: 8) {
+                SessionRowView(record: session.record)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
         }
+        .foregroundStyle(.primary)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+                .onEnded { _ in
+                    suppressTapUntil = Date().addingTimeInterval(0.6)
+                    PokerTheme.hapticMediumImpact()
+                    sessionToDelete = session
+                }
+        )
+        #if os(macOS)
         .contextMenu {
             Button {
                 onEditSession(session)
@@ -219,5 +240,6 @@ struct HistoryView: View {
                 Label("删除战绩", systemImage: "trash")
             }
         }
+        #endif
     }
 }

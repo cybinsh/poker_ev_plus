@@ -75,6 +75,7 @@ enum PokerTheme {
     #if canImport(UIKit)
     @MainActor private static let selectionGenerator = UISelectionFeedbackGenerator()
     @MainActor private static let lightImpactGenerator = UIImpactFeedbackGenerator(style: .light)
+    @MainActor private static let mediumImpactGenerator = UIImpactFeedbackGenerator(style: .medium)
     #endif
 
     @MainActor
@@ -88,6 +89,13 @@ enum PokerTheme {
     static func hapticImpact() {
         #if canImport(UIKit)
         lightImpactGenerator.impactOccurred()
+        #endif
+    }
+
+    @MainActor
+    static func hapticMediumImpact() {
+        #if canImport(UIKit)
+        mediumImpactGenerator.impactOccurred()
         #endif
     }
 }

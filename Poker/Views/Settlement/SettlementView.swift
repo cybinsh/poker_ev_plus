@@ -3,6 +3,7 @@ import SwiftData
 
 struct SettlementListContentView: View {
     let settlements: [GameSettlement]
+    let onSelectSettlement: (GameSettlement) -> Void
     let onRequestNewSettlement: () -> Void
     let onDuplicateSettlement: (GameSettlement) -> Void
     let onDeleteSettlement: (GameSettlement) -> Void
@@ -11,6 +12,7 @@ struct SettlementListContentView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var settlementToDelete: GameSettlement? = nil
+    @State private var suppressTapUntil: Date = .distantPast
 
     private var groupedByMonth: [(monthKey: String, settlements: [GameSettlement])] {
         let sorted = settlements.sorted { lhs, rhs in
@@ -130,7 +132,10 @@ struct SettlementListContentView: View {
         }()
 
         return VStack(alignment: .leading, spacing: 8) {
-            NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
+            Button {
+                guard settlementToDelete == nil, Date() >= suppressTapUntil else { return }
+                onSelectSettlement(settlement)
+            } label: {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(barColor)
@@ -179,8 +184,16 @@ struct SettlementListContentView: View {
 
                         statusPill(summary: summary)
                     }
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
 
             if !settlement.players.isEmpty {
                 Divider()
@@ -195,6 +208,7 @@ struct SettlementListContentView: View {
                     Spacer(minLength: 6)
 
                     Button {
+                        guard settlementToDelete == nil, Date() >= suppressTapUntil else { return }
                         PokerTheme.hapticImpact()
                         onDuplicateSettlement(settlement)
                     } label: {
@@ -216,6 +230,16 @@ struct SettlementListContentView: View {
             }
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+                .onEnded { _ in
+                    suppressTapUntil = Date().addingTimeInterval(0.6)
+                    PokerTheme.hapticMediumImpact()
+                    settlementToDelete = settlement
+                }
+        )
+        #if os(macOS)
         .contextMenu {
             if !settlement.players.isEmpty {
                 Button {
@@ -232,6 +256,7 @@ struct SettlementListContentView: View {
                 Label("删除对局", systemImage: "trash")
             }
         }
+        #endif
     }
 
     private func statusColor(for summary: SettlementSummary) -> Color {
@@ -323,6 +348,9 @@ struct SettlementView: View {
         NavigationStack(path: $navigationPath) {
             SettlementListContentView(
                 settlements: visibleSettlements,
+                onSelectSettlement: { settlement in
+                    navigationPath.append(.settlement(settlement.id))
+                },
                 onRequestNewSettlement: { startQuickSettlement() },
                 onDuplicateSettlement: duplicateSettlement,
                 onDeleteSettlement: deleteSettlement
