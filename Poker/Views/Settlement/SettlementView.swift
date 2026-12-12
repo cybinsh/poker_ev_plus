@@ -109,15 +109,17 @@ struct SettlementListContentView: View {
             .filter { !$0.isEmpty }
             .joined(separator: "、")
 
-        let barColor: Color = {
-            if let meRecord {
-                return PokerTheme.profitColor(
-                    for: meRecord.finalNet,
-                    scheme: preferences.profitColorScheme,
-                    colorScheme: colorScheme
-                )
-            }
-            return statusColor(for: summary)
+        let barColor: Color = settlement.endedAt == nil
+            ? .green
+            : Color.secondary.opacity(0.45)
+
+        let meNetColor: Color = {
+            guard let meRecord else { return .secondary }
+            return PokerTheme.profitColor(
+                for: meRecord.finalNet,
+                scheme: preferences.profitColorScheme,
+                colorScheme: colorScheme
+            )
         }()
 
         let durationText: String = {
@@ -172,7 +174,7 @@ struct SettlementListContentView: View {
                             Text(PokerFormatters.signedCurrency(meRecord.finalNet))
                                 .font(.system(.headline, design: .rounded, weight: .bold))
                                 .monospacedDigit()
-                                .foregroundStyle(barColor)
+                                .foregroundStyle(meNetColor)
                         }
 
                         statusPill(summary: summary)
