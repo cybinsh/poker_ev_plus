@@ -33,6 +33,9 @@ final class AppModelContainerStore {
                 return existing
             }
             let container = try! ModelContainer(for: Self.schema)
+            #if DEBUG
+            MockPokerData.seedIfEmpty(into: container.mainContext, isDecoyMode: false)
+            #endif
             persistentContainer = container
             return container
         }
