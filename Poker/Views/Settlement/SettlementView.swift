@@ -266,6 +266,10 @@ struct SettlementView: View {
                             settlement: target,
                             sessions: sessions,
                             suggestedLocations: suggestedLocations,
+                            locationLastPerHand: SettlementCreationHelper.latestPerHandByLocation(
+                                from: settlements,
+                                excluding: target.id
+                            ),
                             suggestedBlinds: suggestedBlinds,
                             lastGamePlayerCandidates: lastGamePlayerCandidates,
                             otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,

@@ -15,6 +15,25 @@ enum SettlementCreationHelper {
         return result
     }
 
+    static func latestPerHandByLocation(
+        from settlements: [GameSettlement],
+        excluding excludedID: UUID
+    ) -> [String: Double] {
+        let ordered = settlements
+            .filter { $0.id != excludedID }
+            .sorted { lhs, rhs in
+                if lhs.date != rhs.date { return lhs.date > rhs.date }
+                return lhs.createdAt > rhs.createdAt
+            }
+        var result: [String: Double] = [:]
+        for table in ordered {
+            let trimmed = table.location.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, result[trimmed] == nil, table.defaultBuyIn > 0 else { continue }
+            result[trimmed] = table.defaultBuyIn
+        }
+        return result
+    }
+
     static func suggestedBlinds(from sessions: [PokerSession]) -> [String] {
         PokerAnalyticsEngine.suggestedBlinds(from: sessions.map(\.record))
     }

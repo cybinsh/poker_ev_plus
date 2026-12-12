@@ -10,6 +10,7 @@ final class GameSettlement {
     var blinds: String
     var defaultBuyIn: Double
     var durationHours: Double
+    var endedAt: Date? = nil
     var notes: String
     var syncedSessionID: UUID?
 
@@ -24,6 +25,7 @@ final class GameSettlement {
         blinds: String = "2/4",
         defaultBuyIn: Double = 200,
         durationHours: Double = 4,
+        endedAt: Date? = nil,
         notes: String = "",
         syncedSessionID: UUID? = nil
     ) {
@@ -34,6 +36,7 @@ final class GameSettlement {
         self.blinds = blinds
         self.defaultBuyIn = defaultBuyIn
         self.durationHours = durationHours
+        self.endedAt = endedAt
         self.notes = notes
         self.syncedSessionID = syncedSessionID
     }

@@ -9,6 +9,8 @@ import AppKit
 private enum InlinePlayerField: Hashable {
     case name(UUID)
     case customPerHand
+    case blinds
+    case location
 }
 
 #if canImport(UIKit)
@@ -32,6 +34,7 @@ struct SettlementDetailView: View {
     let settlement: GameSettlement
     let sessions: [PokerSession]
     let suggestedLocations: [String]
+    var locationLastPerHand: [String: Double] = [:]
     let suggestedBlinds: [String]
     let lastGamePlayerCandidates: [SelectablePlayerCandidate]
     let otherHistoricalPlayerCandidates: [SelectablePlayerCandidate]
@@ -47,7 +50,9 @@ struct SettlementDetailView: View {
     @State private var swipedRowID: UUID? = nil
     @State private var showCustomPerHandEditor: Bool = false
     @State private var customPerHandText: String = ""
-    @State private var showEditTableSheet: Bool = false
+    @State private var blindsText: String = ""
+    @State private var locationText: String = ""
+    @State private var didInitializeGameInfo: Bool = false
     @State private var showBalancePreview: Bool = false
     @State private var shareImagePayload: ShareImagePayload? = nil
     @State private var copiedFeedback: Bool = false
@@ -68,7 +73,8 @@ struct SettlementDetailView: View {
         let transfers = summary.isSettled ? SettlementEngine.computeTransfers(for: records) : []
 
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 18) {
+                gameInfoCard()
                 playersCard()
                 reconciliationHeroCard(summary: summary)
 
@@ -84,6 +90,12 @@ struct SettlementDetailView: View {
             .padding(.vertical, 12)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            guard !didInitializeGameInfo else { return }
+            blindsText = settlement.blinds
+            locationText = settlement.location
+            didInitializeGameInfo = true
+        }
         .onChange(of: focusedField) { _, newValue in
             if newValue != nil && swipedRowID != nil {
                 closeSwipedRow()
@@ -108,13 +120,6 @@ struct SettlementDetailView: View {
             }
 
             ToolbarItemGroup(placement: toolbarTrailingPlacement) {
-                Button {
-                    showEditTableSheet = true
-                } label: {
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .accessibilityLabel("编辑对局信息")
-
                 Menu {
                     #if canImport(UIKit)
                     Button {
@@ -167,27 +172,6 @@ struct SettlementDetailView: View {
             }
             #endif
         }
-        .sheet(isPresented: $showEditTableSheet) {
-            NewSettlementSheet(
-                existingSettlement: settlement,
-                suggestedLocations: suggestedLocations,
-                suggestedBlinds: suggestedBlinds,
-                lastGamePlayers: [],
-                otherHistoricalPlayers: []
-            ) { date, location, blinds, defaultBuyIn, durationHours, _ in
-                onMarkEdited(settlement)
-                settlement.date = date
-                settlement.location = location
-                settlement.blinds = blinds
-                settlement.durationHours = durationHours
-                if abs(settlement.defaultBuyIn - defaultBuyIn) > 0.0001 {
-                    updatePerHandBuyIn(to: defaultBuyIn, flushImmediately: true)
-                } else {
-                    hasPendingChanges = true
-                    flushSaveIfNeeded()
-                }
-            }
-        }
         .sheet(isPresented: $showBalancePreview) {
             let result = SettlementEngine.proposeProportionalBalance(for: settlement.playerRecords)
             BalancePreviewSheet(proposalResult: result) { proposal in
@@ -222,11 +206,11 @@ struct SettlementDetailView: View {
         @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center, spacing: 8) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.primary)
 
                 Spacer(minLength: 8)
 
@@ -236,6 +220,200 @@ struct SettlementDetailView: View {
 
             content()
         }
+    }
+
+    // MARK: - 0. 对局信息
+
+    private func gameInfoCard() -> some View {
+        let dateBinding = Binding<Date>(
+            get: { settlement.date },
+            set: { newDate in
+                guard !Calendar.current.isDate(settlement.date, inSameDayAs: newDate) else { return }
+                settlement.date = newDate
+                scheduleSave()
+            }
+        )
+
+        return moduleSection(title: "对局信息") {
+            if let endedAt = settlement.endedAt {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.green)
+                    Text("已结束 · \(Self.formatOneDecimalHours(settlement.durationHours))h")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel("对局已结束，时长 \(Self.formatOneDecimalHours(settlement.durationHours)) 小时，结束于 \(Self.formatTime(endedAt))")
+            } else {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 6, height: 6)
+                        Text("进行中 · \(Self.formatLiveElapsed(from: settlement.createdAt, to: context.date))")
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 11) {
+                // 日期 + 开局时间与进行时长
+                HStack(alignment: .center, spacing: 8) {
+                    Text("日期")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    DatePicker("", selection: dateBinding, displayedComponents: .date)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
+                }
+
+                HStack(spacing: 6) {
+                    Image(systemName: "clock")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Text("开局 \(Self.formatTime(settlement.createdAt))")
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+
+                    Text("·")
+                        .foregroundStyle(.secondary)
+
+                    if let endedAt = settlement.endedAt {
+                        Text("结束 \(Self.formatTime(endedAt)) · 共 \(Self.formatOneDecimalHours(settlement.durationHours)) 小时")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    } else {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text("牌桌已进行 \(Self.formatLiveElapsed(from: settlement.createdAt, to: context.date))")
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(PokerTheme.tertiaryBackground.opacity(0.75))
+                )
+
+                Divider()
+                    .opacity(0.5)
+
+                // 档位
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text("档位")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        TextField("如 2/4", text: $blindsText)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .blinds)
+                            .submitLabel(.done)
+                            .frame(maxWidth: 140)
+                            .onChange(of: blindsText) { _, newValue in
+                                guard didInitializeGameInfo else { return }
+                                updateBlinds(to: newValue)
+                            }
+                    }
+
+                    if !suggestedBlinds.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(suggestedBlinds, id: \.self) { item in
+                                    let isSelected = blindsText.trimmingCharacters(in: .whitespacesAndNewlines) == item
+                                    infoChip(title: item, selected: isSelected) {
+                                        blindsText = item
+                                        updateBlinds(to: item)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Divider()
+                    .opacity(0.5)
+
+                // 地点（可选 + 历史地点快捷选择，选中后同步最近一次每手积分）
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text("地点")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        TextField("选填，可自行输入", text: $locationText)
+                            .font(.subheadline.weight(.medium))
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .location)
+                            .submitLabel(.done)
+                            .onChange(of: locationText) { _, newValue in
+                                guard didInitializeGameInfo else { return }
+                                updateLocation(to: newValue)
+                            }
+                    }
+
+                    if !suggestedLocations.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(suggestedLocations, id: \.self) { loc in
+                                    let trimmedCurrent = locationText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let isSelected = trimmedCurrent == loc
+                                    infoChip(title: loc, selected: isSelected) {
+                                        selectHistoricalLocation(loc)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .pokerCard(padding: 14)
+        }
+    }
+
+    private func infoChip(
+        title: String,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            PokerTheme.hapticSelection()
+            action()
+        } label: {
+            Text(title)
+                .font(.caption.weight(selected ? .semibold : .medium))
+                .monospacedDigit()
+                .foregroundStyle(selected ? .white : .primary)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(selected ? Color.accentColor : PokerTheme.tertiaryBackground)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 1. 全员积分
@@ -460,32 +638,7 @@ struct SettlementDetailView: View {
 
     private func reconciliationHeroCard(summary: SettlementSummary) -> some View {
         moduleSection(title: "配平助手") {
-            Button {
-                showEditTableSheet = true
-            } label: {
-                HStack(spacing: 5) {
-                    Text(settlement.displayTitle)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    if !settlement.blinds.isEmpty {
-                        Text(settlement.blinds)
-                            .font(.caption2.weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(PokerTheme.tertiaryBackground)
-                            )
-                    }
-                    Image(systemName: "pencil")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
+            EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 0) {
@@ -515,8 +668,72 @@ struct SettlementDetailView: View {
                 Divider()
 
                 statusActionArea(summary: summary)
+
+                Divider()
+
+                endGameControlArea()
             }
             .pokerCard(padding: 16)
+        }
+    }
+
+    @ViewBuilder
+    private func endGameControlArea() -> some View {
+        if let endedAt = settlement.endedAt {
+            HStack(spacing: 10) {
+                Image(systemName: "flag.checkered.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.green)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("对局已结束 · 共 \(Self.formatOneDecimalHours(settlement.durationHours)) 小时")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+
+                    Text("开局 \(Self.formatTime(settlement.createdAt)) – 结束 \(Self.formatTime(endedAt))")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button("继续计时") {
+                    resumeGameTimer()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .buttonStyle(.plain)
+            }
+        } else {
+            HStack(spacing: 10) {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    let liveHours = Self.roundedElapsedHours(from: settlement.createdAt, to: context.date)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本局进行中")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text("当前已进行约 \(Self.formatOneDecimalHours(liveHours)) 小时（开局 \(Self.formatTime(settlement.createdAt))）")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    finishGameNow()
+                } label: {
+                    Label("结束对局", systemImage: "flag.checkered")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+            }
         }
     }
 
@@ -816,6 +1033,7 @@ struct SettlementDetailView: View {
             title: settlement.displayTitle,
             blinds: settlement.blinds,
             perHandBuyIn: effectivePerHand,
+            endedDurationHours: settlement.endedAt != nil ? settlement.durationHours : nil,
             players: records,
             summary: summary,
             transfers: transfers,
@@ -879,6 +1097,93 @@ struct SettlementDetailView: View {
         guard hasPendingChanges else { return }
         hasPendingChanges = false
         onSaveAndPersist(settlement)
+    }
+
+    private func updateBlinds(to newValue: String) {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard settlement.blinds != trimmed else { return }
+        settlement.blinds = trimmed
+        scheduleSave()
+    }
+
+    private func updateLocation(to newValue: String) {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard settlement.location != trimmed else { return }
+        settlement.location = trimmed
+        scheduleSave()
+    }
+
+    private func selectHistoricalLocation(_ location: String) {
+        let current = locationText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current == location {
+            locationText = ""
+            updateLocation(to: "")
+            return
+        }
+        locationText = location
+        settlement.location = location
+        if let lastPerHand = locationLastPerHand[location],
+           lastPerHand > 0,
+           abs(effectivePerHand - lastPerHand) > 0.0001 {
+            showCustomPerHandEditor = false
+            updatePerHandBuyIn(to: lastPerHand)
+        } else {
+            scheduleSave()
+        }
+    }
+
+    private func finishGameNow() {
+        let now = Date()
+        let hours = Self.roundedElapsedHours(from: settlement.createdAt, to: now)
+        withAnimation(.snappy(duration: 0.22)) {
+            settlement.endedAt = now
+            settlement.durationHours = hours
+        }
+        onMarkEdited(settlement)
+        hasPendingChanges = true
+        flushSaveIfNeeded()
+        PokerTheme.hapticImpact()
+    }
+
+    private func resumeGameTimer() {
+        withAnimation(.snappy(duration: 0.22)) {
+            settlement.endedAt = nil
+        }
+        onMarkEdited(settlement)
+        hasPendingChanges = true
+        flushSaveIfNeeded()
+        PokerTheme.hapticSelection()
+    }
+
+    private static func roundedElapsedHours(from start: Date, to end: Date) -> Double {
+        let elapsedSeconds = max(end.timeIntervalSince(start), 0)
+        let rounded = ((elapsedSeconds / 3600.0) * 10.0).rounded() / 10.0
+        return max(rounded, 0.1)
+    }
+
+    private static func formatOneDecimalHours(_ hours: Double) -> String {
+        String(format: "%.1f", max(hours, 0))
+    }
+
+    private static func formatTime(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", components.hour ?? 0, components.minute ?? 0)
+    }
+
+    private static func formatLiveElapsed(from start: Date, to now: Date) -> String {
+        let totalMinutes = max(Int(now.timeIntervalSince(start) / 60), 0)
+        if totalMinutes < 1 {
+            return "刚刚开局"
+        }
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours == 0 {
+            return "\(minutes)分钟"
+        }
+        if minutes == 0 {
+            return "\(hours)小时"
+        }
+        return "\(hours)小时\(minutes)分"
     }
 
     private func updatePerHandBuyIn(to newPerHand: Double, flushImmediately: Bool = false) {
@@ -1613,6 +1918,7 @@ private struct SettlementShareCardView: View {
     let title: String
     let blinds: String
     let perHandBuyIn: Double
+    let endedDurationHours: Double?
     let players: [SettlementPlayerRecord]
     let summary: SettlementSummary
     let transfers: [TransferInstruction]
@@ -1682,6 +1988,9 @@ private struct SettlementShareCardView: View {
                     }
                     metaPill("每手 \(PokerFormatters.plainCurrency(perHandBuyIn))")
                     metaPill("\(summary.playerCount) 人局")
+                    if let endedDurationHours {
+                        metaPill("时长 \(String(format: "%.1f", endedDurationHours))h")
+                    }
                 }
             }
 

@@ -32,6 +32,7 @@ enum AppBackupService {
                 blinds: table.blinds,
                 defaultBuyIn: table.defaultBuyIn,
                 durationHours: table.durationHours,
+                endedAt: table.endedAt,
                 notes: table.notes,
                 syncedSessionID: table.syncedSessionID,
                 players: table.sortedPlayers.map { p in
@@ -224,6 +225,7 @@ enum AppBackupService {
             blinds: dto.blinds,
             defaultBuyIn: dto.defaultBuyIn,
             durationHours: dto.durationHours,
+            endedAt: dto.endedAt,
             notes: dto.notes,
             syncedSessionID: dto.syncedSessionID
         )
