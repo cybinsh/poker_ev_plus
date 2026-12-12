@@ -2,8 +2,10 @@ import SwiftUI
 import SwiftData
 #if canImport(UIKit)
 import UIKit
+import Photos
 #elseif canImport(AppKit)
 import AppKit
+import UniformTypeIdentifiers
 #endif
 
 private enum InlinePlayerField: Hashable {
@@ -54,11 +56,10 @@ struct SettlementDetailView: View {
     @State private var shareImagePayload: ShareImagePayload? = nil
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
+    @State private var actionToastMessage: String? = nil
+    @State private var savePhotoErrorMessage: String? = nil
     @State private var pendingSaveTask: Task<Void, Never>? = nil
     @State private var hasPendingChanges: Bool = false
-    #if canImport(UIKit)
-    @State private var textSharePayload: ActivitySharePayload? = nil
-    #endif
 
     private var effectivePerHand: Double {
         settlement.defaultBuyIn > 0 ? settlement.defaultBuyIn : 200
@@ -117,41 +118,33 @@ struct SettlementDetailView: View {
 
             ToolbarItemGroup(placement: toolbarTrailingPlacement) {
                 Menu {
-                    #if canImport(UIKit)
-                    Button {
-                        let text = makeShareText(records: records, summary: summary, transfers: transfers)
-                        dismissAllKeyboards()
-                        textSharePayload = ActivitySharePayload(items: [text])
-                    } label: {
-                        Label("分享文字", systemImage: "doc.text")
-                    }
-                    #else
-                    ShareLink(item: makeShareText(records: records, summary: summary, transfers: transfers)) {
-                        Label("分享文字", systemImage: "doc.text")
-                    }
-                    #endif
-
-                    Button {
-                        dismissAllKeyboards()
-                        generateShareImageAndPresent(records: records, summary: summary, transfers: transfers)
-                    } label: {
-                        Label("生成图片分享", systemImage: "photo")
-                    }
-
-                    Divider()
-
                     Button {
                         let text = makeShareText(records: records, summary: summary, transfers: transfers)
                         copyToClipboard(text)
                         PokerTheme.hapticImpact()
                         triggerCopiedFeedback()
+                        showActionToast("已复制结算文字")
                     } label: {
                         Label(copiedFeedback ? "已复制文字" : "复制文字", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                    }
+
+                    Button {
+                        dismissAllKeyboards()
+                        generateShareImageAndPresent(records: records, summary: summary, transfers: transfers)
+                    } label: {
+                        Label("生成图片", systemImage: "photo")
+                    }
+
+                    Button {
+                        dismissAllKeyboards()
+                        saveShareImageToDevice(records: records, summary: summary, transfers: transfers)
+                    } label: {
+                        Label("保存图片到手机", systemImage: "square.and.arrow.down")
                     }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .accessibilityLabel("分享本局结算")
+                .accessibilityLabel("导出与保存结算")
             }
 
             #if os(iOS)
@@ -180,11 +173,44 @@ struct SettlementDetailView: View {
                 image: payload.image
             )
         }
-        #if canImport(UIKit)
-        .sheet(item: $textSharePayload) { payload in
-            ActivityShareSheet(items: payload.items)
+        .overlay(alignment: .top) {
+            if let message = actionToastMessage {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.green)
+                    Text(message)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                )
+                .padding(.top, 10)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
-        #endif
+        .alert(
+            "无法保存图片",
+            isPresented: Binding(
+                get: { savePhotoErrorMessage != nil },
+                set: { if !$0 { savePhotoErrorMessage = nil } }
+            )
+        ) {
+            Button("知道了", role: .cancel) {
+                savePhotoErrorMessage = nil
+            }
+        } message: {
+            Text(savePhotoErrorMessage ?? "")
+        }
     }
 
     private var toolbarTrailingPlacement: ToolbarItemPlacement {
@@ -937,11 +963,12 @@ struct SettlementDetailView: View {
         )
     }
 
-    private func generateShareImageAndPresent(
+    #if canImport(UIKit)
+    private func renderShareImage(
         records: [SettlementPlayerRecord],
         summary: SettlementSummary,
         transfers: [TransferInstruction]
-    ) {
+    ) -> UIImage? {
         let cardView = SettlementShareCardView(
             title: settlement.displayTitle,
             perHandBuyIn: effectivePerHand,
@@ -956,16 +983,76 @@ struct SettlementDetailView: View {
         let renderer = ImageRenderer(content: cardView)
         renderer.scale = 3.0
         renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
+        return renderer.uiImage
+    }
+    #elseif canImport(AppKit)
+    private func renderShareImage(
+        records: [SettlementPlayerRecord],
+        summary: SettlementSummary,
+        transfers: [TransferInstruction]
+    ) -> NSImage? {
+        let cardView = SettlementShareCardView(
+            title: settlement.displayTitle,
+            perHandBuyIn: effectivePerHand,
+            endedDurationHours: settlement.endedAt != nil ? settlement.durationHours : nil,
+            players: records,
+            summary: summary,
+            transfers: transfers,
+            profitColorScheme: preferences.profitColorScheme
+        )
+        .environment(\.colorScheme, colorScheme)
 
-        #if canImport(UIKit)
-        if let image = renderer.uiImage {
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = 3.0
+        renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
+        return renderer.nsImage
+    }
+    #endif
+
+    private func generateShareImageAndPresent(
+        records: [SettlementPlayerRecord],
+        summary: SettlementSummary,
+        transfers: [TransferInstruction]
+    ) {
+        if let image = renderShareImage(records: records, summary: summary, transfers: transfers) {
             shareImagePayload = ShareImagePayload(title: settlement.displayTitle, image: image)
         }
-        #elseif canImport(AppKit)
-        if let image = renderer.nsImage {
-            shareImagePayload = ShareImagePayload(title: settlement.displayTitle, image: image)
+    }
+
+    private func saveShareImageToDevice(
+        records: [SettlementPlayerRecord],
+        summary: SettlementSummary,
+        transfers: [TransferInstruction]
+    ) {
+        guard let image = renderShareImage(records: records, summary: summary, transfers: transfers) else {
+            savePhotoErrorMessage = "无法生成结算图片，请稍后重试。"
+            return
         }
-        #endif
+        Task {
+            do {
+                let saved = try await SettlementPhotoSaver.save(image: image, suggestedName: "\(settlement.displayTitle)-结算单")
+                if saved {
+                    PokerTheme.hapticImpact()
+                    showActionToast("已保存图片到手机相册")
+                }
+            } catch {
+                savePhotoErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func showActionToast(_ message: String) {
+        withAnimation(.snappy(duration: 0.22)) {
+            actionToastMessage = message
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if actionToastMessage == message {
+                withAnimation(.snappy(duration: 0.22)) {
+                    actionToastMessage = nil
+                }
+            }
+        }
     }
 
     private func triggerCopiedFeedback() {
@@ -2113,6 +2200,8 @@ private struct SettlementShareImagePreviewSheet: View {
     #endif
 
     @Environment(\.dismiss) private var dismiss
+    @State private var didSaveToPhotos: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -2136,33 +2225,58 @@ private struct SettlementShareImagePreviewSheet: View {
                         #endif
                     }
 
-                    #if canImport(UIKit)
-                    Button {
-                        PokerTheme.hapticImpact()
-                        sharePayload = ActivitySharePayload(items: [image])
-                    } label: {
-                        Label("分享结算长图", systemImage: "square.and.arrow.up")
-                            .font(.headline)
+                    HStack(spacing: 12) {
+                        Button {
+                            Task {
+                                do {
+                                    let saved = try await SettlementPhotoSaver.save(image: image, suggestedName: "\(title)-结算单")
+                                    if saved {
+                                        PokerTheme.hapticImpact()
+                                        didSaveToPhotos = true
+                                        try? await Task.sleep(for: .seconds(2))
+                                        didSaveToPhotos = false
+                                    }
+                                } catch {
+                                    saveErrorMessage = error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            Label(
+                                didSaveToPhotos ? "已保存到相册" : "保存到手机",
+                                systemImage: didSaveToPhotos ? "checkmark" : "square.and.arrow.down"
+                            )
+                            .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
+                            .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.bordered)
+
+                        #if canImport(UIKit)
+                        Button {
+                            PokerTheme.hapticImpact()
+                            sharePayload = ActivitySharePayload(items: [image])
+                        } label: {
+                            Label("分享图片", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        #elseif canImport(AppKit)
+                        ShareLink(
+                            item: Image(nsImage: image),
+                            preview: SharePreview("\(title) 结算单", image: Image(nsImage: image))
+                        ) {
+                            Label("分享图片", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        #endif
                     }
-                    .buttonStyle(.borderedProminent)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
-                    #elseif canImport(AppKit)
-                    ShareLink(
-                        item: Image(nsImage: image),
-                        preview: SharePreview("\(title) 结算单", image: Image(nsImage: image))
-                    ) {
-                        Label("分享结算长图", systemImage: "square.and.arrow.up")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
-                    #endif
                 } else {
                     ContentUnavailableView("无法生成图片", systemImage: "photo")
                 }
@@ -2182,8 +2296,69 @@ private struct SettlementShareImagePreviewSheet: View {
                 ActivityShareSheet(items: payload.items)
             }
             #endif
+            .alert(
+                "无法保存图片",
+                isPresented: Binding(
+                    get: { saveErrorMessage != nil },
+                    set: { if !$0 { saveErrorMessage = nil } }
+                )
+            ) {
+                Button("知道了", role: .cancel) {
+                    saveErrorMessage = nil
+                }
+            } message: {
+                Text(saveErrorMessage ?? "")
+            }
         }
     }
+}
+
+private enum SettlementPhotoSaver {
+    private enum SaveError: LocalizedError {
+        case permissionDenied
+        case encodingFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .permissionDenied:
+                return "请在系统「设置 → 隐私与安全性 → 照片」中允许「德州记」添加照片到相册。"
+            case .encodingFailed:
+                return "图片编码失败，请稍后重试。"
+            }
+        }
+    }
+
+    #if canImport(UIKit)
+    @MainActor
+    static func save(image: UIImage, suggestedName: String) async throws -> Bool {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else {
+            throw SaveError.permissionDenied
+        }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.creationRequestForAsset(from: image)
+        }
+        return true
+    }
+    #elseif canImport(AppKit)
+    @MainActor
+    static func save(image: NSImage, suggestedName: String) async throws -> Bool {
+        guard let tiffData = image.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiffData),
+              let pngData = bitmap.representation(using: .png, properties: [:]) else {
+            throw SaveError.encodingFailed
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        let safeName = suggestedName.replacingOccurrences(of: "/", with: "-")
+        panel.nameFieldStringValue = "\(safeName).png"
+        guard panel.runModal() == .OK, let dest = panel.url else {
+            return false
+        }
+        try pngData.write(to: dest, options: .atomic)
+        return true
+    }
+    #endif
 }
 
 #if canImport(UIKit)

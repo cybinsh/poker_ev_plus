@@ -261,6 +261,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "德州记";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "用于快速解锁德州记，保护你的战绩与结算数据隐私";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将对局结算长图保存到手机相册";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -303,6 +304,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "德州记";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "用于快速解锁德州记，保护你的战绩与结算数据隐私";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将对局结算长图保存到手机相册";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

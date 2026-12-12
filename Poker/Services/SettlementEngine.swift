@@ -226,9 +226,9 @@ enum SettlementEngine {
             let outText = PokerFormatters.plainCurrency(player.cashOut)
             if player.hasAdjustment {
                 let adjText = PokerFormatters.signedCurrency(player.adjustment)
-                lines.append("• \(player.name)：\(netText)（初\(buyText) / 结\(outText)，配平\(adjText)）")
+                lines.append("• \(player.name)：\(netText)（买\(buyText) / 带\(outText)，配平\(adjText)）")
             } else {
-                lines.append("• \(player.name)：\(netText)（初\(buyText) / 结\(outText)）")
+                lines.append("• \(player.name)：\(netText)（买\(buyText) / 带\(outText)）")
             }
         }
 
@@ -239,6 +239,10 @@ enum SettlementEngine {
                 lines.append("• \(t.fromName) → \(t.toName)：\(PokerFormatters.plainCurrency(t.amount))")
             }
         }
+
+        lines.append("")
+        lines.append("——")
+        lines.append("由「德州记」生成 · App Store 搜索「德州记」即可下载")
 
         return lines.joined(separator: "\n")
     }
