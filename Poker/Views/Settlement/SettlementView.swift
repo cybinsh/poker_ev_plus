@@ -216,23 +216,6 @@ struct SettlementListContentView: View {
             }
         }
         .padding(.vertical, 4)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                settlementToDelete = settlement
-            } label: {
-                Label("删除", systemImage: "trash")
-            }
-
-            if !settlement.players.isEmpty {
-                Button {
-                    PokerTheme.hapticImpact()
-                    onDuplicateSettlement(settlement)
-                } label: {
-                    Label("复制开新局", systemImage: "doc.on.doc")
-                }
-                .tint(.blue)
-            }
-        }
         .contextMenu {
             if !settlement.players.isEmpty {
                 Button {

@@ -206,19 +206,18 @@ struct HistoryView: View {
                 }
             }
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                sessionToDelete = session
-            } label: {
-                Label("删除", systemImage: "trash")
-            }
-
+        .contextMenu {
             Button {
                 onEditSession(session)
             } label: {
-                Label("编辑", systemImage: "pencil")
+                Label("编辑战绩", systemImage: "pencil")
             }
-            .tint(.blue)
+
+            Button(role: .destructive) {
+                sessionToDelete = session
+            } label: {
+                Label("删除战绩", systemImage: "trash")
+            }
         }
     }
 }
