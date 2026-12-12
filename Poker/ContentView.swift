@@ -24,7 +24,6 @@ struct ContentView: View {
     @State private var showAddSession: Bool = false
     @State private var editingSession: PokerSession? = nil
     @State private var showNewSettlement: Bool = false
-    @State private var showSettings: Bool = false
 
     private var records: [SessionRecord] {
         sessions.map(\.record)
@@ -86,7 +85,6 @@ struct ContentView: View {
 
                 AnalyticsView(
                     sessions: sessions,
-                    onSettingsTap: { showSettings = true },
                     onAddTap: { showAddSession = true }
                 )
                 .tabItem {
@@ -94,7 +92,7 @@ struct ContentView: View {
                 }
                 .tag(AppTab.analytics)
 
-                ProfileView()
+                ProfileView(sessions: sessions)
                     .tabItem {
                         Label("我的", systemImage: "person")
                     }
@@ -156,9 +154,6 @@ struct ContentView: View {
                 selectedTab = .records
                 lastNonActionTab = .records
             }
-        }
-        .sheet(isPresented: $showSettings) {
-            SettingsView(sessions: sessions)
         }
     }
 
