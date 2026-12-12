@@ -1,6 +1,11 @@
 import SwiftUI
 import SwiftData
 
+enum RecordsRoute: Hashable {
+    case session(UUID)
+    case settlement(UUID)
+}
+
 enum RecordsSegment: String, CaseIterable, Identifiable {
     case personal = "个人战绩"
     case settlement = "银行结算"
@@ -12,7 +17,7 @@ struct RecordsHubView: View {
     let sessions: [PokerSession]
     let settlements: [GameSettlement]
     @Binding var segment: RecordsSegment
-    @Binding var settlementNavigationPath: [UUID]
+    @Binding var navigationPath: [RecordsRoute]
     @Binding var pendingSettlement: GameSettlement?
     let onAddSessionTap: () -> Void
     let onEditSession: (PokerSession) -> Void
@@ -40,7 +45,7 @@ struct RecordsHubView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $settlementNavigationPath) {
+        NavigationStack(path: $navigationPath) {
             VStack(spacing: 0) {
                 Picker("战绩分类", selection: $segment) {
                     ForEach(RecordsSegment.allCases) { item in
@@ -109,33 +114,51 @@ struct RecordsHubView: View {
                     .accessibilityLabel("新建大富翁结算")
                 }
             }
-            .navigationDestination(for: UUID.self) { id in
-                if let target = resolveSettlement(id: id) {
-                    SettlementDetailView(
-                        settlement: target,
-                        sessions: sessions,
-                        suggestedLocations: suggestedLocations,
-                        suggestedBlinds: suggestedBlinds,
-                        lastGamePlayerCandidates: lastGamePlayerCandidates,
-                        otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
-                        onSaveAndPersist: { settlement in
-                            SettlementCreationHelper.saveAndPersist(
-                                settlement,
-                                context: modelContext,
-                                isDecoyMode: appLock.isDecoyMode
-                            )
-                        },
-                        onDeleteSettlement: { settlement in
-                            deleteSettlement(settlement)
-                        }
-                    )
-                } else {
-                    EmptyStateView(
-                        title: "该对局已删除",
-                        subtitle: "请返回银行结算列表查看其他对局。"
-                    )
-                    .padding(16)
-                    .background(PokerTheme.groupedBackground)
+            .navigationDestination(for: RecordsRoute.self) { route in
+                switch route {
+                case .session(let id):
+                    if let target = sessions.first(where: { $0.id == id }) {
+                        SessionDetailView(
+                            session: target,
+                            allRecords: sessions.map(\.record),
+                            onEdit: { onEditSession(target) }
+                        )
+                    } else {
+                        EmptyStateView(
+                            title: "该战绩已删除",
+                            subtitle: "请返回个人战绩列表查看其他记录。"
+                        )
+                        .padding(16)
+                        .background(PokerTheme.groupedBackground)
+                    }
+                case .settlement(let id):
+                    if let target = resolveSettlement(id: id) {
+                        SettlementDetailView(
+                            settlement: target,
+                            sessions: sessions,
+                            suggestedLocations: suggestedLocations,
+                            suggestedBlinds: suggestedBlinds,
+                            lastGamePlayerCandidates: lastGamePlayerCandidates,
+                            otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
+                            onSaveAndPersist: { settlement in
+                                SettlementCreationHelper.saveAndPersist(
+                                    settlement,
+                                    context: modelContext,
+                                    isDecoyMode: appLock.isDecoyMode
+                                )
+                            },
+                            onDeleteSettlement: { settlement in
+                                deleteSettlement(settlement)
+                            }
+                        )
+                    } else {
+                        EmptyStateView(
+                            title: "该对局已删除",
+                            subtitle: "请返回银行结算列表查看其他对局。"
+                        )
+                        .padding(16)
+                        .background(PokerTheme.groupedBackground)
+                    }
                 }
             }
         }
@@ -166,12 +189,12 @@ struct RecordsHubView: View {
             isDecoyMode: appLock.isDecoyMode
         )
         pendingSettlement = created
-        settlementNavigationPath = [created.id]
+        navigationPath = [.settlement(created.id)]
     }
 
     private func deleteSettlement(_ settlement: GameSettlement) {
         let deletedID = settlement.id
-        settlementNavigationPath.removeAll { $0 == deletedID }
+        navigationPath.removeAll { $0 == .settlement(deletedID) }
         if pendingSettlement?.id == deletedID {
             pendingSettlement = nil
         }

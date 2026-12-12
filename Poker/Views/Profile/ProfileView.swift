@@ -81,7 +81,7 @@ struct ProfileView: View {
                             title: "给 App 评分",
                             subtitle: "喜欢大富翁EV+的话，欢迎在 App Store 给我们留下好评。",
                             systemImage: "star.fill",
-                            tint: .yellow
+                            tint: .orange
                         )
                     } label: {
                         Label("给 App 评分", systemImage: "star")

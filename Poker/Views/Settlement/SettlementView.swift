@@ -84,7 +84,7 @@ struct SettlementListContentView: View {
         let playerNamesPreview = settlement.sortedPlayers.map(\.name).joined(separator: "、")
 
         return VStack(alignment: .leading, spacing: 10) {
-            NavigationLink(value: settlement.id) {
+            NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
@@ -211,7 +211,7 @@ struct SettlementView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppLockManager.self) private var appLock
 
-    @State private var navigationPath: [UUID] = []
+    @State private var navigationPath: [RecordsRoute] = []
     @State private var pendingSettlement: GameSettlement? = nil
     @State private var showNewTableSheet: Bool = false
 
@@ -249,33 +249,38 @@ struct SettlementView: View {
                 }
                 .accessibilityLabel("新建大富翁结算")
             }
-            .navigationDestination(for: UUID.self) { id in
-                if let target = resolveSettlement(id: id) {
-                    SettlementDetailView(
-                        settlement: target,
-                        sessions: sessions,
-                        suggestedLocations: suggestedLocations,
-                        suggestedBlinds: suggestedBlinds,
-                        lastGamePlayerCandidates: lastGamePlayerCandidates,
-                        otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
-                        onSaveAndPersist: { settlement in
-                            SettlementCreationHelper.saveAndPersist(
-                                settlement,
-                                context: modelContext,
-                                isDecoyMode: appLock.isDecoyMode
-                            )
-                        },
-                        onDeleteSettlement: { settlement in
-                            deleteSettlement(settlement)
-                        }
-                    )
-                } else {
-                    EmptyStateView(
-                        title: "该对局已删除",
-                        subtitle: "请返回历史结算列表查看其他对局。"
-                    )
-                    .padding(16)
-                    .background(PokerTheme.groupedBackground)
+            .navigationDestination(for: RecordsRoute.self) { route in
+                switch route {
+                case .settlement(let id):
+                    if let target = resolveSettlement(id: id) {
+                        SettlementDetailView(
+                            settlement: target,
+                            sessions: sessions,
+                            suggestedLocations: suggestedLocations,
+                            suggestedBlinds: suggestedBlinds,
+                            lastGamePlayerCandidates: lastGamePlayerCandidates,
+                            otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
+                            onSaveAndPersist: { settlement in
+                                SettlementCreationHelper.saveAndPersist(
+                                    settlement,
+                                    context: modelContext,
+                                    isDecoyMode: appLock.isDecoyMode
+                                )
+                            },
+                            onDeleteSettlement: { settlement in
+                                deleteSettlement(settlement)
+                            }
+                        )
+                    } else {
+                        EmptyStateView(
+                            title: "该对局已删除",
+                            subtitle: "请返回历史结算列表查看其他对局。"
+                        )
+                        .padding(16)
+                        .background(PokerTheme.groupedBackground)
+                    }
+                case .session:
+                    EmptyView()
                 }
             }
             .sheet(isPresented: $showNewTableSheet) {
@@ -328,7 +333,7 @@ struct SettlementView: View {
             isDecoyMode: appLock.isDecoyMode
         )
         pendingSettlement = created
-        navigationPath = [created.id]
+        navigationPath = [.settlement(created.id)]
     }
 
     private func duplicateSettlement(_ source: GameSettlement) {
@@ -347,7 +352,7 @@ struct SettlementView: View {
 
     private func deleteSettlement(_ settlement: GameSettlement) {
         let deletedID = settlement.id
-        navigationPath.removeAll { $0 == deletedID }
+        navigationPath.removeAll { $0 == .settlement(deletedID) }
         if pendingSettlement?.id == deletedID {
             pendingSettlement = nil
         }

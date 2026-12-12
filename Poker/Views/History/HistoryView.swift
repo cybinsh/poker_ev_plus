@@ -234,15 +234,24 @@ struct HistoryView: View {
     }
 
     private func sessionNavigationRow(_ session: PokerSession) -> some View {
-        NavigationLink {
-            SessionDetailView(
-                session: session,
-                allRecords: allRecords,
-                onEdit: { onEditSession(session) }
-            )
-        } label: {
-            SessionRowView(record: session.record)
-                .padding(.vertical, 2)
+        Group {
+            if embeddedInHub {
+                NavigationLink(value: RecordsRoute.session(session.id)) {
+                    SessionRowView(record: session.record)
+                        .padding(.vertical, 2)
+                }
+            } else {
+                NavigationLink {
+                    SessionDetailView(
+                        session: session,
+                        allRecords: allRecords,
+                        onEdit: { onEditSession(session) }
+                    )
+                } label: {
+                    SessionRowView(record: session.record)
+                        .padding(.vertical, 2)
+                }
+            }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {

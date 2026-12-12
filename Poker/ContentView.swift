@@ -18,7 +18,7 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .home
     @State private var lastNonActionTab: AppTab = .home
     @State private var recordsSegment: RecordsSegment = .personal
-    @State private var settlementNavigationPath: [UUID] = []
+    @State private var recordsNavigationPath: [RecordsRoute] = []
     @State private var pendingSettlement: GameSettlement? = nil
 
     @State private var showAddSession: Bool = false
@@ -63,7 +63,7 @@ struct ContentView: View {
                     sessions: sessions,
                     settlements: settlements,
                     segment: $recordsSegment,
-                    settlementNavigationPath: $settlementNavigationPath,
+                    navigationPath: $recordsNavigationPath,
                     pendingSettlement: $pendingSettlement,
                     onAddSessionTap: { showAddSession = true },
                     onEditSession: { session in editingSession = session },
@@ -102,7 +102,11 @@ struct ContentView: View {
             }
 
             #if os(iOS)
-            centerCreateButton
+            VStack {
+                Spacer()
+                centerCreateButton
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             #endif
         }
         .onChange(of: selectedTab) { _, newTab in
@@ -148,7 +152,7 @@ struct ContentView: View {
                 )
                 pendingSettlement = created
                 recordsSegment = .settlement
-                settlementNavigationPath = [created.id]
+                recordsNavigationPath = [.settlement(created.id)]
                 selectedTab = .records
                 lastNonActionTab = .records
             }

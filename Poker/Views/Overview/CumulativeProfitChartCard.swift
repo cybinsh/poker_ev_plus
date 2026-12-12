@@ -58,6 +58,9 @@ struct CumulativeProfitChartCard: View {
             selectedIndex = nil
             PokerTheme.hapticSelection()
         }
+        .onChange(of: records.map(\.id)) { _, _ in
+            selectedIndex = nil
+        }
     }
 
     private var headerView: some View {
