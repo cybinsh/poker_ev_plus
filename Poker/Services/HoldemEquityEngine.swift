@@ -1,6 +1,6 @@
 import Foundation
 
-enum CardSuit: Int, CaseIterable, Identifiable, Hashable, Sendable {
+nonisolated enum CardSuit: Int, CaseIterable, Identifiable, Hashable, Sendable {
     case spades = 0
     case hearts = 1
     case clubs = 2
@@ -18,7 +18,7 @@ enum CardSuit: Int, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
-enum CardRank: Int, CaseIterable, Identifiable, Hashable, Comparable, Sendable {
+nonisolated enum CardRank: Int, CaseIterable, Identifiable, Hashable, Comparable, Sendable {
     case two = 2
     case three = 3
     case four = 4
@@ -60,7 +60,7 @@ enum CardRank: Int, CaseIterable, Identifiable, Hashable, Comparable, Sendable {
     }
 }
 
-struct PlayingCard: Identifiable, Hashable, Sendable {
+nonisolated struct PlayingCard: Identifiable, Hashable, Sendable {
     let rank: CardRank
     let suit: CardSuit
 
@@ -85,7 +85,7 @@ struct PlayingCard: Identifiable, Hashable, Sendable {
     }
 }
 
-struct HoldemEquityResult: Equatable, Sendable {
+nonisolated struct HoldemEquityResult: Equatable, Sendable {
     let p1WinRate: Double
     let p2WinRate: Double
     let tieRate: Double
@@ -95,7 +95,7 @@ struct HoldemEquityResult: Equatable, Sendable {
     let isExact: Bool
 }
 
-enum HoldemEquityEngine {
+nonisolated enum HoldemEquityEngine {
     // MARK: - Precomputed 13-bit Rank Mask Lookup Tables
 
     private static let straightHighTable: [UInt8] = {
