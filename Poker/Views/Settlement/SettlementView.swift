@@ -7,7 +7,21 @@ struct SettlementListContentView: View {
     let onDuplicateSettlement: (GameSettlement) -> Void
     let onDeleteSettlement: (GameSettlement) -> Void
 
+    @Environment(AppPreferences.self) private var preferences
+    @Environment(\.colorScheme) private var colorScheme
+
     @State private var settlementToDelete: GameSettlement? = nil
+
+    private var groupedByMonth: [(monthKey: String, settlements: [GameSettlement])] {
+        let sorted = settlements.sorted { lhs, rhs in
+            if lhs.date != rhs.date { return lhs.date > rhs.date }
+            return lhs.createdAt > rhs.createdAt
+        }
+        let grouped = Dictionary(grouping: sorted) { Self.monthKey(for: $0.date) }
+        return grouped.keys.sorted(by: >).map { key in
+            (monthKey: key, settlements: grouped[key] ?? [])
+        }
+    }
 
     var body: some View {
         Group {
@@ -43,7 +57,7 @@ struct SettlementListContentView: View {
         ScrollView {
             EmptyStateView(
                 title: "还没有多人对局记录",
-                subtitle: "新建一场多人对局，记录每位玩家的买入与带出，总分不平时一键按比例配平并生成最简结算方案。",
+                subtitle: "新建一场多人对局，记录每位玩家的买入手数与带出，总分不平时一键按比例配平并生成最简结算方案。",
                 buttonTitle: "新建多人对局",
                 action: {
                     PokerTheme.hapticImpact()
@@ -59,18 +73,20 @@ struct SettlementListContentView: View {
 
     private var historyListView: some View {
         List {
-            Section {
-                ForEach(settlements) { settlement in
-                    settlementHistoryRow(settlement)
+            ForEach(groupedByMonth, id: \.monthKey) { group in
+                Section {
+                    ForEach(group.settlements) { settlement in
+                        settlementHistoryRow(settlement)
+                    }
+                } header: {
+                    HStack {
+                        Text("\(PokerFormatters.monthTitle(group.monthKey)) · \(group.settlements.count) 局")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .textCase(nil)
                 }
-            } header: {
-                HStack {
-                    Text("历史多人对局 · 共 \(settlements.count) 局")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .textCase(nil)
             }
         }
         #if os(iOS)
@@ -83,74 +99,93 @@ struct SettlementListContentView: View {
     }
 
     private func settlementHistoryRow(_ settlement: GameSettlement) -> some View {
-        let summary = SettlementEngine.summary(for: settlement.playerRecords)
-        let playerNamesPreview = settlement.sortedPlayers.map(\.name).joined(separator: "、")
+        let records = settlement.playerRecords
+        let summary = SettlementEngine.summary(for: records)
+        let meRecord = records.first(where: \.isMe)
+        let trimmedLocation = settlement.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let slashDate = Self.formatSlashDate(settlement.date)
+        let playerNamesPreview = settlement.sortedPlayers
+            .map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "、")
 
-        return VStack(alignment: .leading, spacing: 10) {
-            NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(settlement.displayTitle)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
+        let barColor: Color = {
+            if let meRecord {
+                return PokerTheme.profitColor(
+                    for: meRecord.finalNet,
+                    scheme: preferences.profitColorScheme,
+                    colorScheme: colorScheme
+                )
+            }
+            return statusColor(for: summary)
+        }()
 
-                            if !settlement.blinds.isEmpty {
-                                Text(settlement.blinds)
-                                    .font(.caption2.weight(.medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(PokerTheme.tertiaryBackground)
-                                    )
-                            }
-                        }
+        let durationText: String = {
+            if settlement.endedAt != nil {
+                return String(format: "%.1fh", max(settlement.durationHours, 0))
+            }
+            return "进行中"
+        }()
 
-                        Text("\(summary.playerCount) 人 · 总初始分 \(PokerFormatters.plainCurrency(summary.totalBuyIn))")
-                            .font(.caption)
+        return NavigationLink(value: RecordsRoute.settlement(settlement.id)) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(barColor)
+                    .frame(width: 3.5, height: 38)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(trimmedLocation.isEmpty ? slashDate : trimmedLocation)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+
+                        Text("\(summary.playerCount) 人")
+                            .font(.caption2.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-
-                        if !playerNamesPreview.isEmpty {
-                            Text(playerNamesPreview)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                            )
                     }
 
-                    Spacer()
+                    HStack(spacing: 5) {
+                        if !trimmedLocation.isEmpty {
+                            Text(slashDate)
+                            Text("·")
+                        }
+                        Text(durationText)
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+
+                    if !playerNamesPreview.isEmpty {
+                        Text(playerNamesPreview)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    if let meRecord {
+                        Text(PokerFormatters.signedCurrency(meRecord.finalNet))
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(barColor)
+                    }
 
                     statusPill(summary: summary)
                 }
-                .padding(.vertical, 2)
             }
-
-            if !settlement.players.isEmpty {
-                HStack {
-                    Spacer()
-                    Button {
-                        PokerTheme.hapticImpact()
-                        onDuplicateSettlement(settlement)
-                    } label: {
-                        Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.12))
-                            )
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
+            .padding(.vertical, 4)
         }
-        .padding(.vertical, 4)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 settlementToDelete = settlement
@@ -163,34 +198,55 @@ struct SettlementListContentView: View {
                     PokerTheme.hapticImpact()
                     onDuplicateSettlement(settlement)
                 } label: {
-                    Label("复制人员", systemImage: "doc.on.doc")
+                    Label("复制开新局", systemImage: "doc.on.doc")
                 }
                 .tint(.blue)
             }
+        }
+        .contextMenu {
+            if !settlement.players.isEmpty {
+                Button {
+                    PokerTheme.hapticImpact()
+                    onDuplicateSettlement(settlement)
+                } label: {
+                    Label("复制全部 \(settlement.players.count) 人开新局", systemImage: "doc.on.doc")
+                }
+            }
+
+            Button(role: .destructive) {
+                settlementToDelete = settlement
+            } label: {
+                Label("删除对局", systemImage: "trash")
+            }
+        }
+    }
+
+    private func statusColor(for summary: SettlementSummary) -> Color {
+        if summary.playerCount == 0 { return .secondary }
+        if summary.isSettled { return .green }
+        switch summary.discrepancyState {
+        case .shortage: return .orange
+        case .surplus: return .blue
+        case .balanced: return .green
         }
     }
 
     private func statusPill(summary: SettlementSummary) -> some View {
         let text: String
-        let color: Color
+        let color = statusColor(for: summary)
 
         if summary.playerCount == 0 {
             text = "待录入"
-            color = .secondary
         } else if summary.isSettled {
             text = summary.hasAdjustments ? "已配平" : "已对齐"
-            color = .green
         } else {
             switch summary.discrepancyState {
             case .shortage(let amount):
                 text = "少 \(PokerFormatters.plainCurrency(amount))"
-                color = .orange
             case .surplus(let amount):
                 text = "多 \(PokerFormatters.plainCurrency(amount))"
-                color = .blue
             case .balanced:
                 text = "已对齐"
-                color = .green
             }
         }
 
@@ -198,12 +254,22 @@ struct SettlementListContentView: View {
             .font(.caption2.weight(.semibold))
             .monospacedDigit()
             .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
             .background(
                 Capsule(style: .continuous)
                     .fill(color.opacity(0.14))
             )
+    }
+
+    private static func monthKey(for date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", components.year ?? 2026, components.month ?? 1)
+    }
+
+    private static func formatSlashDate(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d/%02d/%02d", components.year ?? 2026, components.month ?? 1, components.day ?? 1)
     }
 }
 
