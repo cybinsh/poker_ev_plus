@@ -183,6 +183,12 @@ struct ProfileView: View {
 
     private func preferencesSection(prefs: Bindable<AppPreferences>) -> some View {
         Section {
+            Picker("外观模式", selection: prefs.appearanceMode) {
+                ForEach(AppAppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+
             Picker("积分配色", selection: prefs.profitColorScheme) {
                 ForEach(ProfitColorScheme.allCases) { scheme in
                     Text(scheme.title).tag(scheme)

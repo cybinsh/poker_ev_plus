@@ -153,13 +153,13 @@ struct HistoryView: View {
         List {
             Section {
                 filterBar
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
 
                 if isFiltering {
                     filteredSummaryBanner
-                        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 6, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 2, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -216,6 +216,8 @@ struct HistoryView: View {
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
+        .listSectionSpacing(12)
+        .contentMargins(.top, embeddedInHub ? 4 : 10, for: .scrollContent)
         #else
         .listStyle(.inset)
         #endif
@@ -269,7 +271,6 @@ struct HistoryView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
     }
 
     private var filteredSummaryBanner: some View {

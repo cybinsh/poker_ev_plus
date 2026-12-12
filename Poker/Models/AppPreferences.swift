@@ -1,9 +1,48 @@
 import Foundation
 import Observation
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable, Sendable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    #if canImport(UIKit)
+    var userInterfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: return .unspecified
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+    #endif
+}
 
 @Observable
 final class AppPreferences {
     private enum Keys {
+        static let appearanceMode = "poker.appearanceMode"
         static let profitColorScheme = "poker.profitColorScheme"
         static let defaultEntryMode = "poker.defaultEntryMode"
         static let defaultDurationHours = "poker.defaultDurationHours"
@@ -11,6 +50,13 @@ final class AppPreferences {
     }
 
     private let defaults: UserDefaults
+
+    var appearanceMode: AppAppearanceMode {
+        didSet {
+            defaults.set(appearanceMode.rawValue, forKey: Keys.appearanceMode)
+            applyWindowAppearance()
+        }
+    }
 
     var profitColorScheme: ProfitColorScheme {
         didSet { defaults.set(profitColorScheme.rawValue, forKey: Keys.profitColorScheme) }
@@ -30,6 +76,14 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+
+        if let raw = defaults.string(forKey: Keys.appearanceMode),
+           let mode = AppAppearanceMode(rawValue: raw) {
+            self.appearanceMode = mode
+        } else {
+            self.appearanceMode = .system
+        }
+
         if let raw = defaults.string(forKey: Keys.profitColorScheme),
            let scheme = ProfitColorScheme(rawValue: raw) {
             self.profitColorScheme = scheme
@@ -49,5 +103,18 @@ final class AppPreferences {
 
         let storedBlinds = defaults.string(forKey: Keys.defaultBlinds) ?? ""
         self.defaultBlinds = storedBlinds.isEmpty ? "2/4" : storedBlinds
+    }
+
+    @MainActor
+    func applyWindowAppearance() {
+        #if canImport(UIKit)
+        let style = appearanceMode.userInterfaceStyle
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+        #endif
     }
 }

@@ -83,8 +83,8 @@ struct RecordsHubView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 8)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
                 .background(PokerTheme.groupedBackground)
 
                 Group {

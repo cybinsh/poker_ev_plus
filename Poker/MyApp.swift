@@ -46,7 +46,7 @@ final class AppModelContainerStore {
 @main
 struct MyApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var preferences = AppPreferences()
+    @State private var preferences: AppPreferences
     @State private var appLock: AppLockManager
     @State private var containerStore = AppModelContainerStore()
     @State private var isAppInactive: Bool = false
@@ -55,10 +55,12 @@ struct MyApp: App {
     #endif
 
     init() {
+        let prefs = AppPreferences()
         let lock = AppLockManager()
+        _preferences = State(initialValue: prefs)
         _appLock = State(initialValue: lock)
         #if canImport(UIKit)
-        _privacyShield = State(initialValue: PrivacyShieldController(appLock: lock))
+        _privacyShield = State(initialValue: PrivacyShieldController(appLock: lock, preferences: prefs))
         #endif
     }
 
@@ -89,6 +91,13 @@ struct MyApp: App {
                         }
                     }
                 }
+            }
+            .preferredColorScheme(preferences.appearanceMode.preferredColorScheme)
+            .onAppear {
+                preferences.applyWindowAppearance()
+            }
+            .onChange(of: preferences.appearanceMode) { _, _ in
+                preferences.applyWindowAppearance()
             }
             .onChange(of: appLock.isUnlocked) { _, unlocked in
                 if !unlocked {

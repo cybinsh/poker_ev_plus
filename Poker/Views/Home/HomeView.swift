@@ -9,6 +9,7 @@ private struct HomeToolItem: Identifiable {
 }
 
 struct HomeView: View {
+    let sessionCount: Int
     let onStartSessionTap: () -> Void
 
     private let toolItems: [HomeToolItem] = [
@@ -43,7 +44,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    showcaseBanner
                     startGameCard
                     toolsSection
                 }
@@ -56,6 +58,158 @@ struct HomeView: View {
             }
         }
     }
+
+    // MARK: - PokerMate-Style Showcase Banner
+
+    private var showcaseBanner: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.07, green: 0.09, blue: 0.14),
+                            Color(red: 0.10, green: 0.15, blue: 0.22)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            // Subtle emerald glow behind decorative cards
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color(red: 0.14, green: 0.78, blue: 0.56).opacity(0.28),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 4,
+                        endRadius: 96
+                    )
+                )
+                .frame(width: 192, height: 192)
+                .offset(x: 118, y: -14)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(red: 0.20, green: 0.84, blue: 0.58))
+                            .frame(width: 6, height: 6)
+                        Text("POKER COMPANION")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .tracking(1.1)
+                            .foregroundStyle(Color.white.opacity(0.68))
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("德州记")
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Text("对局记录 · 多人结算 · 牌桌决策")
+                            .font(.caption)
+                            .foregroundStyle(Color.white.opacity(0.72))
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 0.60))
+
+                        Text(sessionCount > 0 ? "已累计记录 \(sessionCount) 场对局" : "随时记录你的下一场对局")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white.opacity(0.88))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.white.opacity(0.10))
+                    )
+                }
+
+                Spacer(minLength: 4)
+
+                showcaseCardsVisual
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.16), radius: 12, x: 0, y: 6)
+    }
+
+    private var showcaseCardsVisual: some View {
+        ZStack {
+            miniShowcaseCard(
+                rank: "K",
+                suit: "♥",
+                suitColor: Color(red: 0.90, green: 0.25, blue: 0.28),
+                background: Color(red: 0.96, green: 0.97, blue: 0.99)
+            )
+            .rotationEffect(.degrees(-10))
+            .offset(x: -14, y: 4)
+
+            miniShowcaseCard(
+                rank: "A",
+                suit: "♠",
+                suitColor: Color(red: 0.11, green: 0.13, blue: 0.18),
+                background: Color.white
+            )
+            .rotationEffect(.degrees(7))
+            .offset(x: 12, y: -3)
+        }
+        .frame(width: 84, height: 84)
+        .accessibilityHidden(true)
+    }
+
+    private func miniShowcaseCard(
+        rank: String,
+        suit: String,
+        suitColor: Color,
+        background: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(rank)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(suitColor)
+            Text(suit)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(suitColor)
+                .offset(y: -2)
+
+            Spacer(minLength: 0)
+
+            HStack {
+                Spacer(minLength: 0)
+                Text(suit)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(suitColor.opacity(0.9))
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .frame(width: 48, height: 68)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(background)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.6)
+        )
+        .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 4)
+    }
+
+    // MARK: - Start Game
 
     private var startGameCard: some View {
         Button {
@@ -94,6 +248,8 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
     }
+
+    // MARK: - Tools
 
     private var toolsSection: some View {
         VStack(alignment: .leading, spacing: 12) {

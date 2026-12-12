@@ -7,11 +7,13 @@ import UIKit
 @MainActor
 final class PrivacyShieldController {
     private weak var appLock: AppLockManager?
+    private weak var preferences: AppPreferences?
     private var shieldWindow: UIWindow?
     nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
-    init(appLock: AppLockManager) {
+    init(appLock: AppLockManager, preferences: AppPreferences) {
         self.appLock = appLock
+        self.preferences = preferences
         registerNotifications()
     }
 
@@ -90,6 +92,7 @@ final class PrivacyShieldController {
 
     private func showShieldWindow() {
         if let existing = shieldWindow {
+            existing.overrideUserInterfaceStyle = preferences?.appearanceMode.userInterfaceStyle ?? .unspecified
             existing.isHidden = false
             existing.layoutIfNeeded()
             CATransaction.flush()
@@ -105,6 +108,7 @@ final class PrivacyShieldController {
 
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = preferences?.appearanceMode.userInterfaceStyle ?? .unspecified
         window.backgroundColor = .systemGroupedBackground
         window.rootViewController = makeShieldViewController()
         window.isHidden = false

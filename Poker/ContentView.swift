@@ -52,7 +52,10 @@ struct ContentView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
-                HomeView(onStartSessionTap: { showAddSession = true })
+                HomeView(
+                    sessionCount: sessions.count,
+                    onStartSessionTap: { showAddSession = true }
+                )
                     .tabItem {
                         Label("首页", systemImage: "square.grid.2x2")
                     }
