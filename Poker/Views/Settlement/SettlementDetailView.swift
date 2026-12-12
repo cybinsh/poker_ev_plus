@@ -18,6 +18,16 @@ private struct ActivitySharePayload: Identifiable {
 }
 #endif
 
+private struct ShareImagePayload: Identifiable {
+    let id = UUID()
+    let title: String
+    #if canImport(UIKit)
+    let image: UIImage
+    #elseif canImport(AppKit)
+    let image: NSImage
+    #endif
+}
+
 struct SettlementDetailView: View {
     let settlement: GameSettlement
     let sessions: [PokerSession]
@@ -39,16 +49,13 @@ struct SettlementDetailView: View {
     @State private var customPerHandText: String = ""
     @State private var showEditTableSheet: Bool = false
     @State private var showBalancePreview: Bool = false
-    @State private var showShareImageSheet: Bool = false
+    @State private var shareImagePayload: ShareImagePayload? = nil
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
     @State private var pendingSaveTask: Task<Void, Never>? = nil
     @State private var hasPendingChanges: Bool = false
     #if canImport(UIKit)
     @State private var textSharePayload: ActivitySharePayload? = nil
-    @State private var renderedShareImage: UIImage? = nil
-    #elseif canImport(AppKit)
-    @State private var renderedShareImage: NSImage? = nil
     #endif
 
     private var effectivePerHand: Double {
@@ -187,10 +194,10 @@ struct SettlementDetailView: View {
                 applyProposal(proposal)
             }
         }
-        .sheet(isPresented: $showShareImageSheet) {
+        .sheet(item: $shareImagePayload) { payload in
             SettlementShareImagePreviewSheet(
-                title: settlement.displayTitle,
-                image: renderedShareImage
+                title: payload.title,
+                image: payload.image
             )
         }
         #if canImport(UIKit)
@@ -806,13 +813,17 @@ struct SettlementDetailView: View {
 
         let renderer = ImageRenderer(content: cardView)
         renderer.scale = 3.0
+        renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
 
         #if canImport(UIKit)
-        renderedShareImage = renderer.uiImage
+        if let image = renderer.uiImage {
+            shareImagePayload = ShareImagePayload(title: settlement.displayTitle, image: image)
+        }
         #elseif canImport(AppKit)
-        renderedShareImage = renderer.nsImage
+        if let image = renderer.nsImage {
+            shareImagePayload = ShareImagePayload(title: settlement.displayTitle, image: image)
+        }
         #endif
-        showShareImageSheet = true
     }
 
     private func triggerCopiedFeedback() {
