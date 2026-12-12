@@ -51,9 +51,9 @@ struct HomeView: View {
                 .padding(.vertical, 14)
             }
             .background(PokerTheme.groupedBackground)
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #endif
+            .pokerPageNavigationBar(title: "首页") {
+                EmptyView()
+            }
         }
     }
 

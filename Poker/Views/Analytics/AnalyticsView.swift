@@ -50,11 +50,6 @@ struct AnalyticsView: View {
             ScrollView {
                 LazyVStack(spacing: 16) {
                     if sessions.isEmpty {
-                        HStack {
-                            Spacer()
-                            settingsButton
-                        }
-
                         EmptyStateView(
                             title: "暂无统计数据",
                             subtitle: "录入对局战绩后，这里将展示累计曲线、月度对比、胜率分析、地点与档位拆解。",
@@ -62,10 +57,7 @@ struct AnalyticsView: View {
                             action: onAddTap
                         )
                     } else {
-                        HStack(spacing: 10) {
-                            timeRangePicker
-                            settingsButton
-                        }
+                        timeRangePicker
 
                         if scopedRecords.isEmpty {
                             EmptyStateView(
@@ -89,28 +81,13 @@ struct AnalyticsView: View {
                 .padding(.vertical, 12)
             }
             .background(PokerTheme.groupedBackground)
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #endif
+            .pokerPageNavigationBar(title: "统计") {
+                Button(action: onSettingsTap) {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("设置")
+            }
         }
-    }
-
-    private var settingsButton: some View {
-        Button {
-            PokerTheme.hapticSelection()
-            onSettingsTap()
-        } label: {
-            Image(systemName: "gearshape")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 32, height: 32)
-                .background(
-                    Circle()
-                        .fill(PokerTheme.cardBackground)
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("设置")
     }
 
     private var timeRangePicker: some View {

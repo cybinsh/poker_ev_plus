@@ -32,7 +32,7 @@ struct PokerPageNavigationBar<TrailingContent: View>: ViewModifier {
 
                 ToolbarItem(placement: .principal) {
                     Text(title)
-                        .font(.headline.weight(.semibold))
+                        .font(.system(.title2, design: .rounded, weight: .bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                 }

@@ -109,9 +109,9 @@ struct RecordsHubView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(PokerTheme.groupedBackground)
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #endif
+            .pokerPageNavigationBar(title: "战绩") {
+                EmptyView()
+            }
             .navigationDestination(for: RecordsRoute.self) { route in
                 switch route {
                 case .session(let id):
