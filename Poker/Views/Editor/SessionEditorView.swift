@@ -198,34 +198,7 @@ struct SessionEditorView: View {
 
     private var sessionInfoSection: some View {
         Section("对局信息") {
-            NavigationLink {
-                SettlementDatePickerPage(initialDate: date) { newDate in
-                    date = newDate
-                }
-            } label: {
-                HStack(alignment: .center, spacing: 8) {
-                    Text("日期")
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    HStack(spacing: 5) {
-                        Image(systemName: "calendar")
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
-                        Text(PokerFormatters.fullDate(date))
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(PokerTheme.tertiaryBackground)
-                    )
-                }
-            }
+            SlashDatePicker(selection: $date)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {

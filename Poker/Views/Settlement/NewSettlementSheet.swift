@@ -55,21 +55,7 @@ struct NewSettlementSheet: View {
         NavigationStack {
             Form {
                 Section("对局信息") {
-                    NavigationLink {
-                        SettlementDatePickerPage(initialDate: date) { newDate in
-                            date = newDate
-                        }
-                    } label: {
-                        HStack {
-                            Text("日期")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text(PokerFormatters.fullDate(date))
-                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.primary)
-                        }
-                    }
+                    SlashDatePicker(selection: $date)
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {

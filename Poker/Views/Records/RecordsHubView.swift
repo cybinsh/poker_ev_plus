@@ -4,7 +4,6 @@ import SwiftData
 enum RecordsRoute: Hashable {
     case session(UUID)
     case settlement(UUID)
-    case settlementDate(UUID)
 }
 
 enum RecordsSegment: String, CaseIterable, Identifiable {
@@ -307,23 +306,6 @@ struct RecordsHubView: View {
                         )
                         .padding(16)
                         .background(PokerTheme.groupedBackground)
-                    }
-                case .settlementDate(let id):
-                    if let target = resolveSettlement(id: id) {
-                        SettlementDatePickerPage(initialDate: target.date) { newDate in
-                            guard !Calendar.current.isDate(target.date, inSameDayAs: newDate) else { return }
-                            if draftSettlementID == target.id {
-                                draftSettlementID = nil
-                            }
-                            target.date = newDate
-                            SettlementCreationHelper.saveAndPersist(
-                                target,
-                                context: modelContext,
-                                isDecoyMode: appLock.isDecoyMode
-                            )
-                        }
-                    } else {
-                        EmptyView()
                     }
                 }
             }
