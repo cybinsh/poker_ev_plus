@@ -67,17 +67,17 @@ final class PrivacyShieldController {
 
     private func handleWillResignActive() {
         guard let appLock, appLock.isPasscodeEnabled else { return }
-        // Only cover while unlocked (when app content or a sheet is visible).
-        // When already locked, PasscodeLockView is the sole root view and should stay visible
-        // during Face ID / Touch ID system prompts.
-        if appLock.isUnlocked {
+        // Only cover while unlocked and currently viewing a protected tab (战绩 / 统计).
+        if appLock.isUnlocked && appLock.isOnProtectedTab {
             showShieldWindow()
         }
     }
 
     private func handleDidEnterBackground() {
         guard let appLock, appLock.isPasscodeEnabled else { return }
-        showShieldWindow()
+        if appLock.isUnlocked && appLock.isOnProtectedTab {
+            showShieldWindow()
+        }
         appLock.lockIfNeeded()
     }
 
@@ -127,20 +127,37 @@ final class PrivacyShieldController {
         let controller = UIViewController()
         controller.view.backgroundColor = .systemGroupedBackground
 
-        let accentColor = UIColor(named: "AccentColor") ?? .systemBlue
+        let iconContainer = UIView()
+        iconContainer.translatesAutoresizingMaskIntoConstraints = false
+        iconContainer.layer.cornerRadius = 18
+        iconContainer.layer.cornerCurve = .continuous
+        iconContainer.clipsToBounds = true
 
-        let badge = UIView()
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        badge.backgroundColor = accentColor.withAlphaComponent(0.14)
-        badge.layer.cornerRadius = 20
-        badge.layer.cornerCurve = .continuous
-
-        let iconConfig = UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
-        let iconView = UIImageView(image: UIImage(systemName: "lock.fill", withConfiguration: iconConfig))
-        iconView.translatesAutoresizingMaskIntoConstraints = false
-        iconView.tintColor = accentColor
-        iconView.contentMode = .scaleAspectFit
-        badge.addSubview(iconView)
+        if let appLogo = UIImage(named: "AppLogo") {
+            let logoView = UIImageView(image: appLogo)
+            logoView.translatesAutoresizingMaskIntoConstraints = false
+            logoView.contentMode = .scaleAspectFill
+            iconContainer.addSubview(logoView)
+            NSLayoutConstraint.activate([
+                logoView.leadingAnchor.constraint(equalTo: iconContainer.leadingAnchor),
+                logoView.trailingAnchor.constraint(equalTo: iconContainer.trailingAnchor),
+                logoView.topAnchor.constraint(equalTo: iconContainer.topAnchor),
+                logoView.bottomAnchor.constraint(equalTo: iconContainer.bottomAnchor)
+            ])
+        } else {
+            let accentColor = UIColor(named: "AccentColor") ?? .systemBlue
+            iconContainer.backgroundColor = accentColor.withAlphaComponent(0.14)
+            let iconConfig = UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+            let iconView = UIImageView(image: UIImage(systemName: "lock.fill", withConfiguration: iconConfig))
+            iconView.translatesAutoresizingMaskIntoConstraints = false
+            iconView.tintColor = accentColor
+            iconView.contentMode = .scaleAspectFit
+            iconContainer.addSubview(iconView)
+            NSLayoutConstraint.activate([
+                iconView.centerXAnchor.constraint(equalTo: iconContainer.centerXAnchor),
+                iconView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor)
+            ])
+        }
 
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -156,7 +173,7 @@ final class PrivacyShieldController {
             titleLabel.font = .boldSystemFont(ofSize: 22)
         }
 
-        let stack = UIStackView(arrangedSubviews: [badge, titleLabel])
+        let stack = UIStackView(arrangedSubviews: [iconContainer, titleLabel])
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
         stack.alignment = .center
@@ -165,10 +182,8 @@ final class PrivacyShieldController {
         controller.view.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            badge.widthAnchor.constraint(equalToConstant: 64),
-            badge.heightAnchor.constraint(equalToConstant: 64),
-            iconView.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            iconView.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+            iconContainer.widthAnchor.constraint(equalToConstant: 72),
+            iconContainer.heightAnchor.constraint(equalToConstant: 72),
             stack.centerXAnchor.constraint(equalTo: controller.view.centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: controller.view.centerYAnchor)
         ])

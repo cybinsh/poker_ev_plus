@@ -3,9 +3,12 @@ import SwiftUI
 import UIKit
 #endif
 
-// MARK: - Full-screen Lock Screen
+// MARK: - Protected Tab Lock Screen
 
 struct PasscodeLockView: View {
+    var isActive: Bool = true
+    var subtitle: String = "请输入 4 位密码查看战绩与统计"
+
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppLockManager.self) private var appLock
     @State private var enteredPin: String = ""
@@ -18,24 +21,16 @@ struct PasscodeLockView: View {
             PokerTheme.groupedBackground
                 .ignoresSafeArea()
 
-            VStack(spacing: 28) {
-                Spacer(minLength: 24)
+            VStack(spacing: 22) {
+                Spacer(minLength: 16)
 
                 VStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.14))
-                            .frame(width: 64, height: 64)
-
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 28, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                    }
+                    appIconBadge(size: 72, cornerRadius: 17)
 
                     Text("德州记")
                         .font(.system(.title2, design: .rounded, weight: .bold))
 
-                    Text(errorMessage ?? "请输入 4 位开屏密码")
+                    Text(errorMessage ?? subtitle)
                         .font(.subheadline)
                         .foregroundStyle(errorMessage == nil ? Color.secondary : Color.red)
                         .animation(.easeInOut(duration: 0.2), value: errorMessage)
@@ -58,17 +53,18 @@ struct PasscodeLockView: View {
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, 28)
+            .padding(.bottom, 16)
         }
-        .task(id: scenePhase) {
-            if scenePhase == .background {
+        .task(id: "\(scenePhase)-\(isActive)") {
+            if scenePhase == .background || !isActive {
                 didAttemptAutoBiometrics = false
                 return
             }
-            guard scenePhase == .active, !didAttemptAutoBiometrics else { return }
+            guard scenePhase == .active, isActive, !didAttemptAutoBiometrics else { return }
             didAttemptAutoBiometrics = true
             if appLock.isBiometricsEnabled && appLock.supportsBiometrics {
                 try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled, scenePhase == .active else { return }
+                guard !Task.isCancelled, scenePhase == .active, isActive else { return }
                 _ = await appLock.authenticateWithBiometrics()
             }
         }
@@ -124,15 +120,7 @@ struct PrivacyShieldView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.14))
-                        .frame(width: 64, height: 64)
-
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                }
+                appIconBadge(size: 72, cornerRadius: 17)
 
                 Text("德州记")
                     .font(.system(.title2, design: .rounded, weight: .bold))
@@ -140,6 +128,19 @@ struct PrivacyShieldView: View {
             }
         }
     }
+}
+
+private func appIconBadge(size: CGFloat, cornerRadius: CGFloat) -> some View {
+    Image("AppLogo")
+        .resizable()
+        .scaledToFill()
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
 }
 
 // MARK: - Passcode Setup / Change / Disable Sheet
@@ -196,10 +197,8 @@ struct PasscodeSetupSheet: View {
             VStack(spacing: 26) {
                 Spacer(minLength: 16)
 
-                VStack(spacing: 10) {
-                    Image(systemName: step == .confirmNew ? "checkmark.shield.fill" : "lock.circle.fill")
-                        .font(.system(size: 42))
-                        .foregroundStyle(Color.accentColor)
+                VStack(spacing: 12) {
+                    appIconBadge(size: 56, cornerRadius: 13)
 
                     Text(errorMessage ?? promptText)
                         .font(.subheadline.weight(.medium))

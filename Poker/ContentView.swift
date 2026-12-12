@@ -1,22 +1,28 @@
 import SwiftUI
 import SwiftData
 
-private enum AppTab: Hashable {
+enum AppTab: Hashable {
     case home
     case records
     case createSettlement
     case analytics
     case profile
+
+    var isProtected: Bool {
+        self == .records || self == .analytics
+    }
 }
 
 struct ContentView: View {
+    @Binding var selectedTab: AppTab
+    @Binding var pendingCreateGameAfterUnlock: Bool
+
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
     @Query(sort: \PokerSession.date, order: .reverse) private var sessions: [PokerSession]
     @Query(sort: \GameSettlement.createdAt, order: .reverse) private var settlements: [GameSettlement]
 
-    @State private var selectedTab: AppTab = .home
     @State private var lastNonActionTab: AppTab = .home
     @State private var recordsSegment: RecordsSegment = .personal
     @State private var recordsNavigationPath: [RecordsRoute] = []
@@ -25,6 +31,10 @@ struct ContentView: View {
 
     @State private var showAddSession: Bool = false
     @State private var editingSession: PokerSession? = nil
+
+    private var isProtectedContentLocked: Bool {
+        appLock.isPasscodeEnabled && !appLock.isUnlocked
+    }
 
     private var records: [SessionRecord] {
         sessions.map(\.record)
@@ -47,17 +57,23 @@ struct ContentView: View {
                     }
                     .tag(AppTab.home)
 
-                RecordsHubView(
-                    sessions: sessions,
-                    settlements: settlements,
-                    segment: $recordsSegment,
-                    navigationPath: $recordsNavigationPath,
-                    pendingSettlement: $pendingSettlement,
-                    draftSettlementID: $draftSettlementID,
-                    onAddSessionTap: { showAddSession = true },
-                    onEditSession: { session in editingSession = session },
-                    onRequestNewSettlement: { startNewMultiplayerGame() }
-                )
+                Group {
+                    if isProtectedContentLocked {
+                        PasscodeLockView(isActive: selectedTab == .records)
+                    } else {
+                        RecordsHubView(
+                            sessions: sessions,
+                            settlements: settlements,
+                            segment: $recordsSegment,
+                            navigationPath: $recordsNavigationPath,
+                            pendingSettlement: $pendingSettlement,
+                            draftSettlementID: $draftSettlementID,
+                            onAddSessionTap: { showAddSession = true },
+                            onEditSession: { session in editingSession = session },
+                            onRequestNewSettlement: { startNewMultiplayerGame() }
+                        )
+                    }
+                }
                 .tabItem {
                     Label("战绩", systemImage: "list.bullet.rectangle")
                 }
@@ -73,10 +89,16 @@ struct ContentView: View {
                     }
                     .tag(AppTab.createSettlement)
 
-                AnalyticsView(
-                    sessions: sessions,
-                    onAddTap: { showAddSession = true }
-                )
+                Group {
+                    if isProtectedContentLocked {
+                        PasscodeLockView(isActive: selectedTab == .analytics)
+                    } else {
+                        AnalyticsView(
+                            sessions: sessions,
+                            onAddTap: { showAddSession = true }
+                        )
+                    }
+                }
                 .tabItem {
                     Label("统计", systemImage: "chart.bar.xaxis")
                 }
@@ -97,6 +119,13 @@ struct ContentView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
             #endif
         }
+        .onAppear {
+            if selectedTab != .createSettlement {
+                lastNonActionTab = selectedTab
+            }
+            appLock.isOnProtectedTab = selectedTab.isProtected
+            consumePendingCreateGameIfUnlocked()
+        }
         .onChange(of: selectedTab) { _, newTab in
             if newTab == .createSettlement {
                 selectedTab = lastNonActionTab
@@ -104,6 +133,15 @@ struct ContentView: View {
                 startNewMultiplayerGame()
             } else {
                 lastNonActionTab = newTab
+                appLock.isOnProtectedTab = newTab.isProtected
+                if newTab != .records {
+                    pendingCreateGameAfterUnlock = false
+                }
+            }
+        }
+        .onChange(of: appLock.isUnlocked) { _, unlocked in
+            if unlocked {
+                consumePendingCreateGameIfUnlocked()
             }
         }
         .sheet(isPresented: $showAddSession) {
@@ -122,7 +160,22 @@ struct ContentView: View {
         }
     }
 
+    private func consumePendingCreateGameIfUnlocked() {
+        guard pendingCreateGameAfterUnlock, !isProtectedContentLocked else { return }
+        pendingCreateGameAfterUnlock = false
+        startNewMultiplayerGame()
+    }
+
     private func startNewMultiplayerGame() {
+        if isProtectedContentLocked {
+            pendingCreateGameAfterUnlock = true
+            recordsSegment = .settlement
+            selectedTab = .records
+            lastNonActionTab = .records
+            appLock.isOnProtectedTab = true
+            return
+        }
+
         // Discard any previous untouched draft before opening a new one
         if let existingDraftID = draftSettlementID,
            let oldDraft = settlements.first(where: { $0.id == existingDraftID })
@@ -173,7 +226,10 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(
+        selectedTab: .constant(.home),
+        pendingCreateGameAfterUnlock: .constant(false)
+    )
         .environment(AppPreferences())
         .environment(AppLockManager())
         .modelContainer(for: [PokerSession.self, GameSettlement.self, SettlementPlayer.self], inMemory: true)

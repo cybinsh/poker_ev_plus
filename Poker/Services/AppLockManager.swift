@@ -99,6 +99,7 @@ final class AppLockManager {
     private(set) var isUnlocked: Bool
     private(set) var isDecoyMode: Bool = false
     private(set) var isAuthenticatingBiometrics: Bool = false
+    var isOnProtectedTab: Bool = false
 
     init(
         defaults: UserDefaults = .standard,

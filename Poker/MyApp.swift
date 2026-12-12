@@ -49,6 +49,8 @@ struct MyApp: App {
     @State private var preferences: AppPreferences
     @State private var appLock: AppLockManager
     @State private var containerStore = AppModelContainerStore()
+    @State private var selectedTab: AppTab = .home
+    @State private var pendingCreateGameAfterUnlock: Bool = false
     @State private var isAppInactive: Bool = false
     #if canImport(UIKit)
     @State private var privacyShield: PrivacyShieldController
@@ -64,32 +66,27 @@ struct MyApp: App {
         #endif
     }
 
-    private var shouldShowLockScreen: Bool {
-        appLock.isPasscodeEnabled && !appLock.isUnlocked
-    }
-
     private var shouldShowPrivacyShield: Bool {
-        appLock.isPasscodeEnabled && (isAppInactive || scenePhase != .active)
+        appLock.isPasscodeEnabled
+            && appLock.isUnlocked
+            && appLock.isOnProtectedTab
+            && (isAppInactive || scenePhase != .active)
     }
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if shouldShowLockScreen {
-                    PasscodeLockView()
-                        .environment(appLock)
-                } else {
-                    ZStack {
-                        ContentView()
-                            .id(appLock.isDecoyMode)
-                            .environment(preferences)
-                            .environment(appLock)
-                            .modelContainer(containerStore.container(isDecoyMode: appLock.isDecoyMode))
+            ZStack {
+                ContentView(
+                    selectedTab: $selectedTab,
+                    pendingCreateGameAfterUnlock: $pendingCreateGameAfterUnlock
+                )
+                .id(appLock.isDecoyMode)
+                .environment(preferences)
+                .environment(appLock)
+                .modelContainer(containerStore.container(isDecoyMode: appLock.isDecoyMode))
 
-                        if shouldShowPrivacyShield {
-                            PrivacyShieldView()
-                        }
-                    }
+                if shouldShowPrivacyShield {
+                    PrivacyShieldView()
                 }
             }
             .preferredColorScheme(preferences.appearanceMode.preferredColorScheme)
