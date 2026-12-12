@@ -71,7 +71,9 @@ enum SettlementCreationHelper {
             syncedSessionID: settlement.syncedSessionID,
             players: settlement.playerRecords
         )
-        _ = try? SettlementDiskStore.save(snapshot: snapshot)
+        Task.detached(priority: .utility) {
+            _ = try? SettlementDiskStore.save(snapshot: snapshot)
+        }
     }
 
     @discardableResult
@@ -83,7 +85,8 @@ enum SettlementCreationHelper {
         durationHours: Double,
         initialPlayers: [SelectablePlayerCandidate],
         context: ModelContext,
-        isDecoyMode: Bool
+        isDecoyMode: Bool,
+        persistToDisk: Bool = true
     ) -> GameSettlement {
         let newTable = GameSettlement(
             date: date,
@@ -113,7 +116,11 @@ enum SettlementCreationHelper {
             context.insert(player)
         }
 
-        saveAndPersist(newTable, context: context, isDecoyMode: isDecoyMode)
+        if persistToDisk {
+            saveAndPersist(newTable, context: context, isDecoyMode: isDecoyMode)
+        } else {
+            try? context.save()
+        }
         return newTable
     }
 
@@ -141,7 +148,8 @@ enum SettlementCreationHelper {
             durationHours: preferences.defaultDurationHours,
             initialPlayers: initialPlayers,
             context: context,
-            isDecoyMode: isDecoyMode
+            isDecoyMode: isDecoyMode,
+            persistToDisk: false
         )
     }
 
@@ -151,10 +159,18 @@ enum SettlementCreationHelper {
         isDecoyMode: Bool
     ) {
         let deletedID = settlement.id
+        let players = settlement.players
+        settlement.players.removeAll()
+        for player in players {
+            player.settlement = nil
+            context.delete(player)
+        }
         context.delete(settlement)
         try? context.save()
         if !isDecoyMode {
-            SettlementDiskStore.delete(id: deletedID)
+            Task.detached(priority: .utility) {
+                SettlementDiskStore.delete(id: deletedID)
+            }
         }
     }
 }

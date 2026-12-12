@@ -20,6 +20,7 @@ struct SettlementDetailView: View {
     let lastGamePlayerCandidates: [SelectablePlayerCandidate]
     let otherHistoricalPlayerCandidates: [SelectablePlayerCandidate]
     let onSaveAndPersist: (GameSettlement) -> Void
+    let onMarkEdited: (GameSettlement) -> Void
     let onDeleteSettlement: (GameSettlement) -> Void
 
     @Environment(\.modelContext) private var modelContext
@@ -32,6 +33,8 @@ struct SettlementDetailView: View {
     @State private var showDeleteTableAlert: Bool = false
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
+    @State private var pendingSaveTask: Task<Void, Never>? = nil
+    @State private var hasPendingChanges: Bool = false
 
     var body: some View {
         let records = settlement.playerRecords
@@ -39,7 +42,7 @@ struct SettlementDetailView: View {
         let transfers = summary.isSettled ? SettlementEngine.computeTransfers(for: records) : []
 
         ScrollView {
-            LazyVStack(spacing: 16) {
+            VStack(spacing: 16) {
                 playersCard()
                 reconciliationHeroCard(summary: summary)
 
@@ -55,6 +58,9 @@ struct SettlementDetailView: View {
             .padding(.vertical, 12)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onDisappear {
+            flushSaveIfNeeded()
+        }
         .background(PokerTheme.groupedBackground)
         .navigationTitle("多人对局")
         #if os(iOS)
@@ -104,12 +110,14 @@ struct SettlementDetailView: View {
                 lastGamePlayers: [],
                 otherHistoricalPlayers: []
             ) { date, location, blinds, defaultBuyIn, durationHours, _ in
+                onMarkEdited(settlement)
                 settlement.date = date
                 settlement.location = location
                 settlement.blinds = blinds
                 settlement.defaultBuyIn = defaultBuyIn
                 settlement.durationHours = durationHours
-                onSaveAndPersist(settlement)
+                hasPendingChanges = true
+                flushSaveIfNeeded()
             }
         }
         .sheet(isPresented: $showBalancePreview) {
@@ -180,29 +188,35 @@ struct SettlementDetailView: View {
 
                 VStack(spacing: 0) {
                     ForEach(Array(sorted.enumerated()), id: \.element.id) { index, player in
-                        InlineSettlementPlayerRow(
-                            player: player,
-                            profitColorScheme: preferences.profitColorScheme,
-                            focusedField: $focusedField,
-                            onChangeName: { newName in
-                                updatePlayerName(player, to: newName)
-                            },
-                            onChangeBuyIn: { newBuyIn in
-                                updatePlayerBuyIn(player, to: newBuyIn)
-                            },
-                            onChangeCashOut: { newCashOut in
-                                updatePlayerCashOut(player, to: newCashOut)
-                            },
-                            onDelete: {
-                                deletePlayer(player)
-                            }
-                        )
-                        .padding(.vertical, 6)
+                        VStack(spacing: 0) {
+                            InlineSettlementPlayerRow(
+                                player: player,
+                                profitColorScheme: preferences.profitColorScheme,
+                                focusedField: $focusedField,
+                                onChangeName: { newName in
+                                    updatePlayerName(player, to: newName)
+                                },
+                                onChangeBuyIn: { newBuyIn in
+                                    updatePlayerBuyIn(player, to: newBuyIn)
+                                },
+                                onChangeCashOut: { newCashOut in
+                                    updatePlayerCashOut(player, to: newCashOut)
+                                },
+                                onDelete: {
+                                    deletePlayer(player)
+                                }
+                            )
+                            .padding(.vertical, 6)
 
-                        if index < sorted.count - 1 {
-                            Divider()
-                                .opacity(0.5)
+                            if index < sorted.count - 1 {
+                                Divider()
+                                    .opacity(0.5)
+                            }
                         }
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .top)),
+                            removal: .opacity
+                        ))
                     }
                 }
             }
@@ -582,7 +596,27 @@ struct SettlementDetailView: View {
 
     // MARK: - Mutations
 
+    private func scheduleSave() {
+        onMarkEdited(settlement)
+        hasPendingChanges = true
+        pendingSaveTask?.cancel()
+        pendingSaveTask = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            flushSaveIfNeeded()
+        }
+    }
+
+    private func flushSaveIfNeeded() {
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
+        guard hasPendingChanges else { return }
+        hasPendingChanges = false
+        onSaveAndPersist(settlement)
+    }
+
     private func appendNewPlayerRow() {
+        let wasKeyboardOpen = focusedField != nil
         let nextOrder = (settlement.players.map(\.orderIndex).max() ?? -1) + 1
         let newPlayer = SettlementPlayer(
             name: "",
@@ -593,20 +627,30 @@ struct SettlementDetailView: View {
             orderIndex: nextOrder
         )
         newPlayer.settlement = settlement
-        settlement.players.append(newPlayer)
-        settlement.clearAdjustments()
+
+        withAnimation(.snappy(duration: 0.24, extraBounce: 0.0)) {
+            settlement.players.append(newPlayer)
+            settlement.clearAdjustments()
+        }
         modelContext.insert(newPlayer)
-        onSaveAndPersist(settlement)
         PokerTheme.hapticImpact()
-        DispatchQueue.main.async {
-            focusedField = .name(newPlayer.id)
+        scheduleSave()
+
+        let newID = newPlayer.id
+        if wasKeyboardOpen {
+            focusedField = .name(newID)
+        } else {
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                focusedField = .name(newID)
+            }
         }
     }
 
     private func updatePlayerName(_ player: SettlementPlayer, to newName: String) {
         guard player.name != newName else { return }
         player.name = newName
-        onSaveAndPersist(settlement)
+        scheduleSave()
     }
 
     private func updatePlayerBuyIn(_ player: SettlementPlayer, to newBuyIn: Double) {
@@ -614,7 +658,7 @@ struct SettlementDetailView: View {
         guard abs(player.buyIn - sanitized) > 0.0001 else { return }
         player.buyIn = sanitized
         settlement.clearAdjustments()
-        onSaveAndPersist(settlement)
+        scheduleSave()
     }
 
     private func updatePlayerCashOut(_ player: SettlementPlayer, to newCashOut: Double) {
@@ -622,26 +666,31 @@ struct SettlementDetailView: View {
         guard abs(player.cashOut - sanitized) > 0.0001 else { return }
         player.cashOut = sanitized
         settlement.clearAdjustments()
-        onSaveAndPersist(settlement)
+        scheduleSave()
     }
 
     private func deletePlayer(_ player: SettlementPlayer) {
         if case .name(let id) = focusedField, id == player.id { focusedField = nil }
         if case .buyIn(let id) = focusedField, id == player.id { focusedField = nil }
         if case .cashOut(let id) = focusedField, id == player.id { focusedField = nil }
-        settlement.players.removeAll { $0.id == player.id }
-        settlement.clearAdjustments()
+        withAnimation(.snappy(duration: 0.22, extraBounce: 0.0)) {
+            settlement.players.removeAll { $0.id == player.id }
+            settlement.clearAdjustments()
+        }
+        player.settlement = nil
         modelContext.delete(player)
-        onSaveAndPersist(settlement)
         PokerTheme.hapticSelection()
+        scheduleSave()
     }
 
     private func applyProposal(_ proposal: BalanceProposal) {
+        onMarkEdited(settlement)
         let map = proposal.adjustmentByPlayerID
         for player in settlement.players {
             player.adjustment = map[player.id] ?? 0
         }
-        onSaveAndPersist(settlement)
+        hasPendingChanges = true
+        flushSaveIfNeeded()
     }
 
     private func syncMeToPersonalLedger(
@@ -688,7 +737,9 @@ struct SettlementDetailView: View {
             syncFeedback = "已成功同步到个人「战绩」✓"
         }
 
-        onSaveAndPersist(settlement)
+        onMarkEdited(settlement)
+        hasPendingChanges = true
+        flushSaveIfNeeded()
         PokerTheme.hapticImpact()
         Task {
             try? await Task.sleep(for: .seconds(3))

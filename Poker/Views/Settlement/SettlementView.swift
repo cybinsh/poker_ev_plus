@@ -217,6 +217,12 @@ struct SettlementView: View {
 
     @State private var navigationPath: [RecordsRoute] = []
     @State private var pendingSettlement: GameSettlement? = nil
+    @State private var draftSettlementID: UUID? = nil
+
+    private var visibleSettlements: [GameSettlement] {
+        guard let draftID = draftSettlementID else { return settlements }
+        return settlements.filter { $0.id != draftID }
+    }
 
     private var suggestedLocations: [String] {
         SettlementCreationHelper.suggestedLocations(from: settlements)
@@ -237,7 +243,7 @@ struct SettlementView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             SettlementListContentView(
-                settlements: settlements,
+                settlements: visibleSettlements,
                 onRequestNewSettlement: { startQuickSettlement() },
                 onDuplicateSettlement: duplicateSettlement,
                 onDeleteSettlement: deleteSettlement
@@ -264,11 +270,19 @@ struct SettlementView: View {
                             lastGamePlayerCandidates: lastGamePlayerCandidates,
                             otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
                             onSaveAndPersist: { settlement in
+                                if draftSettlementID == settlement.id {
+                                    draftSettlementID = nil
+                                }
                                 SettlementCreationHelper.saveAndPersist(
                                     settlement,
                                     context: modelContext,
                                     isDecoyMode: appLock.isDecoyMode
                                 )
+                            },
+                            onMarkEdited: { settlement in
+                                if draftSettlementID == settlement.id {
+                                    draftSettlementID = nil
+                                }
                             },
                             onDeleteSettlement: { settlement in
                                 deleteSettlement(settlement)
@@ -286,6 +300,22 @@ struct SettlementView: View {
                     EmptyView()
                 }
             }
+            .onChange(of: navigationPath) { _, newPath in
+                guard let draftID = draftSettlementID else { return }
+                if !newPath.contains(.settlement(draftID)) {
+                    draftSettlementID = nil
+                    if let target = resolveSettlement(id: draftID) {
+                        if pendingSettlement?.id == draftID {
+                            pendingSettlement = nil
+                        }
+                        SettlementCreationHelper.deleteSettlement(
+                            target,
+                            context: modelContext,
+                            isDecoyMode: appLock.isDecoyMode
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -296,6 +326,7 @@ struct SettlementView: View {
             isDecoyMode: appLock.isDecoyMode
         )
         pendingSettlement = created
+        draftSettlementID = created.id
         navigationPath = [.settlement(created.id)]
     }
 

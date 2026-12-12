@@ -19,6 +19,7 @@ struct RecordsHubView: View {
     @Binding var segment: RecordsSegment
     @Binding var navigationPath: [RecordsRoute]
     @Binding var pendingSettlement: GameSettlement?
+    @Binding var draftSettlementID: UUID?
     let onAddSessionTap: () -> Void
     let onEditSession: (PokerSession) -> Void
     let onRequestNewSettlement: () -> Void
@@ -27,6 +28,11 @@ struct RecordsHubView: View {
     @Environment(AppLockManager.self) private var appLock
 
     @State private var historySortOption: HistorySortOption = .dateDescending
+
+    private var visibleSettlements: [GameSettlement] {
+        guard let draftID = draftSettlementID else { return settlements }
+        return settlements.filter { $0.id != draftID }
+    }
 
     private var suggestedLocations: [String] {
         SettlementCreationHelper.suggestedLocations(from: settlements)
@@ -100,7 +106,7 @@ struct RecordsHubView: View {
                     .accessibilityHidden(segment != .personal)
 
                     SettlementListContentView(
-                        settlements: settlements,
+                        settlements: visibleSettlements,
                         onRequestNewSettlement: onRequestNewSettlement,
                         onDuplicateSettlement: duplicateSettlement,
                         onDeleteSettlement: deleteSettlement
@@ -142,11 +148,19 @@ struct RecordsHubView: View {
                             lastGamePlayerCandidates: lastGamePlayerCandidates,
                             otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
                             onSaveAndPersist: { settlement in
+                                if draftSettlementID == settlement.id {
+                                    draftSettlementID = nil
+                                }
                                 SettlementCreationHelper.saveAndPersist(
                                     settlement,
                                     context: modelContext,
                                     isDecoyMode: appLock.isDecoyMode
                                 )
+                            },
+                            onMarkEdited: { settlement in
+                                if draftSettlementID == settlement.id {
+                                    draftSettlementID = nil
+                                }
                             },
                             onDeleteSettlement: { settlement in
                                 deleteSettlement(settlement)
@@ -162,6 +176,26 @@ struct RecordsHubView: View {
                     }
                 }
             }
+            .onChange(of: navigationPath) { _, newPath in
+                guard let draftID = draftSettlementID else { return }
+                if !newPath.contains(.settlement(draftID)) {
+                    discardUntouchedDraft(id: draftID)
+                }
+            }
+        }
+    }
+
+    private func discardUntouchedDraft(id: UUID) {
+        draftSettlementID = nil
+        if let target = resolveSettlement(id: id) {
+            if pendingSettlement?.id == id {
+                pendingSettlement = nil
+            }
+            SettlementCreationHelper.deleteSettlement(
+                target,
+                context: modelContext,
+                isDecoyMode: appLock.isDecoyMode
+            )
         }
     }
 
@@ -195,6 +229,9 @@ struct RecordsHubView: View {
 
     private func deleteSettlement(_ settlement: GameSettlement) {
         let deletedID = settlement.id
+        if draftSettlementID == deletedID {
+            draftSettlementID = nil
+        }
         navigationPath.removeAll { $0 == .settlement(deletedID) }
         if pendingSettlement?.id == deletedID {
             pendingSettlement = nil

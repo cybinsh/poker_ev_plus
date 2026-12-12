@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var recordsSegment: RecordsSegment = .personal
     @State private var recordsNavigationPath: [RecordsRoute] = []
     @State private var pendingSettlement: GameSettlement? = nil
+    @State private var draftSettlementID: UUID? = nil
 
     @State private var showAddSession: Bool = false
     @State private var editingSession: PokerSession? = nil
@@ -52,6 +53,7 @@ struct ContentView: View {
                     segment: $recordsSegment,
                     navigationPath: $recordsNavigationPath,
                     pendingSettlement: $pendingSettlement,
+                    draftSettlementID: $draftSettlementID,
                     onAddSessionTap: { showAddSession = true },
                     onEditSession: { session in editingSession = session },
                     onRequestNewSettlement: { startNewMultiplayerGame() }
@@ -121,12 +123,25 @@ struct ContentView: View {
     }
 
     private func startNewMultiplayerGame() {
+        // Discard any previous untouched draft before opening a new one
+        if let existingDraftID = draftSettlementID,
+           let oldDraft = settlements.first(where: { $0.id == existingDraftID })
+               ?? (pendingSettlement?.id == existingDraftID ? pendingSettlement : nil) {
+            SettlementCreationHelper.deleteSettlement(
+                oldDraft,
+                context: modelContext,
+                isDecoyMode: appLock.isDecoyMode
+            )
+            draftSettlementID = nil
+        }
+
         let created = SettlementCreationHelper.createQuickSettlement(
             preferences: preferences,
             context: modelContext,
             isDecoyMode: appLock.isDecoyMode
         )
         pendingSettlement = created
+        draftSettlementID = created.id
         recordsSegment = .settlement
         recordsNavigationPath = [.settlement(created.id)]
         selectedTab = .records
