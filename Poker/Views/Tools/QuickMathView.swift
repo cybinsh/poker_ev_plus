@@ -38,7 +38,14 @@ struct QuickMathView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("速算分类", selection: $selectedCategory) {
+            Picker("速算分类", selection: Binding(
+                get: { selectedCategory },
+                set: { newValue in
+                    withAnimation(.snappy(duration: 0.24)) {
+                        selectedCategory = newValue
+                    }
+                }
+            )) {
                 ForEach(QuickMathCategory.allCases) { category in
                     Text(category.rawValue).tag(category)
                 }
@@ -52,30 +59,56 @@ struct QuickMathView: View {
                 PokerTheme.hapticSelection()
             }
 
-            ScrollView {
-                LazyVStack(spacing: 14) {
-                    switch selectedCategory {
-                    case .flopHits:
-                        flopHitsContent
-                    case .draws:
-                        drawsContent
-                    case .matchups:
-                        matchupsContent
-                    case .potOdds:
-                        potOddsContent
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 2)
-                .padding(.bottom, 24)
+            #if os(iOS)
+            TabView(selection: $selectedCategory) {
+                pageScrollContainer { matchupsContent }
+                    .tag(QuickMathCategory.matchups)
+
+                pageScrollContainer { flopHitsContent }
+                    .tag(QuickMathCategory.flopHits)
+
+                pageScrollContainer { drawsContent }
+                    .tag(QuickMathCategory.draws)
+
+                pageScrollContainer { potOddsContent }
+                    .tag(QuickMathCategory.potOdds)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #else
+            pageScrollContainer {
+                switch selectedCategory {
+                case .matchups:
+                    matchupsContent
+                case .flopHits:
+                    flopHitsContent
+                case .draws:
+                    drawsContent
+                case .potOdds:
+                    potOddsContent
+                }
+            }
+            #endif
         }
         .background(PokerTheme.groupedBackground)
         .navigationTitle("德州速算")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    private func pageScrollContainer<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 14) {
+                content()
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 2)
+            .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - Tab 1: 成牌概率
