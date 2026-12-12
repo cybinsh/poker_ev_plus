@@ -49,7 +49,6 @@ struct SettlementDetailView: View {
     @State private var swipedRowID: UUID? = nil
     @State private var showCustomPerHandEditor: Bool = false
     @State private var customPerHandText: String = ""
-    @State private var showDatePicker: Bool = false
     @State private var locationText: String = ""
     @State private var didInitializeGameInfo: Bool = false
     @State private var showBalancePreview: Bool = false
@@ -223,19 +222,7 @@ struct SettlementDetailView: View {
     // MARK: - 0. 对局信息
 
     private func gameInfoCard() -> some View {
-        let dateBinding = Binding<Date>(
-            get: { settlement.date },
-            set: { newDate in
-                guard !Calendar.current.isDate(settlement.date, inSameDayAs: newDate) else { return }
-                settlement.date = newDate
-                scheduleSave()
-                withAnimation(.snappy(duration: 0.22)) {
-                    showDatePicker = false
-                }
-            }
-        )
-
-        return moduleSection(title: "对局信息") {
+        moduleSection(title: "对局信息") {
             if let endedAt = settlement.endedAt {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
@@ -262,20 +249,21 @@ struct SettlementDetailView: View {
             }
         } content: {
             VStack(alignment: .leading, spacing: 11) {
-                // 日期（YYYY/MM/DD）+ 开局时间与进行时长
-                HStack(alignment: .center, spacing: 8) {
-                    Text("日期")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+                // 日期（YYYY/MM/DD，点击进入二级页选择）
+                NavigationLink {
+                    SettlementDatePickerPage(initialDate: settlement.date) { newDate in
+                        guard !Calendar.current.isDate(settlement.date, inSameDayAs: newDate) else { return }
+                        settlement.date = newDate
+                        scheduleSave()
+                    }
+                } label: {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text("日期")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
 
-                    Spacer()
+                        Spacer()
 
-                    Button {
-                        PokerTheme.hapticSelection()
-                        withAnimation(.snappy(duration: 0.22)) {
-                            showDatePicker.toggle()
-                        }
-                    } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "calendar")
                                 .font(.caption)
@@ -284,9 +272,9 @@ struct SettlementDetailView: View {
                                 .font(.system(.subheadline, design: .rounded, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.primary)
-                            Image(systemName: showDatePicker ? "chevron.up" : "chevron.down")
+                            Image(systemName: "chevron.right")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.tertiary)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -295,15 +283,9 @@ struct SettlementDetailView: View {
                                 .fill(PokerTheme.tertiaryBackground)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
                 }
-
-                if showDatePicker {
-                    DatePicker("", selection: dateBinding, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.graphical)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
+                .buttonStyle(.plain)
 
                 HStack(spacing: 6) {
                     Image(systemName: "clock")
@@ -1371,6 +1353,93 @@ struct SettlementDetailView: View {
             return "\(Int(value.rounded()))"
         }
         return String(format: "%.1f", value)
+    }
+}
+
+// MARK: - Secondary Page Date Picker
+
+private struct SettlementDatePickerPage: View {
+    let onSelectDate: (Date) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedDate: Date
+
+    init(initialDate: Date, onSelectDate: @escaping (Date) -> Void) {
+        self.onSelectDate = onSelectDate
+        _selectedDate = State(initialValue: initialDate)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                HStack {
+                    Text("已选日期")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Self.formatSlashDate(selectedDate))
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                }
+                .pokerCard(padding: 14)
+
+                DatePicker(
+                    "选择对局日期",
+                    selection: $selectedDate,
+                    displayedComponents: .date
+                )
+                .labelsHidden()
+                .datePickerStyle(.graphical)
+                .onChange(of: selectedDate) { _, newValue in
+                    PokerTheme.hapticSelection()
+                    onSelectDate(newValue)
+                }
+                .pokerCard(padding: 12)
+
+                Button {
+                    onSelectDate(selectedDate)
+                    PokerTheme.hapticImpact()
+                    dismiss()
+                } label: {
+                    Text("完成")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(16)
+        }
+        .background(PokerTheme.groupedBackground)
+        .navigationTitle("选择日期")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: toolbarTrailingPlacement) {
+                Button("今天") {
+                    let today = Date()
+                    selectedDate = today
+                    onSelectDate(today)
+                    PokerTheme.hapticSelection()
+                }
+                .fontWeight(.semibold)
+            }
+        }
+    }
+
+    private var toolbarTrailingPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .automatic
+        #endif
+    }
+
+    private static func formatSlashDate(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d/%02d/%02d", components.year ?? 2026, components.month ?? 1, components.day ?? 1)
     }
 }
 
