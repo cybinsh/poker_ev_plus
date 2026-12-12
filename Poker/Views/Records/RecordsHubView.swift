@@ -349,6 +349,11 @@ struct RecordsHubView: View {
                 }
             }
             .onChange(of: navigationPath) { _, newPath in
+                #if os(iOS)
+                if backgroundDragOffset != 0 {
+                    backgroundDragOffset = 0
+                }
+                #endif
                 if !newPath.isEmpty && isEditing {
                     exitEditMode()
                 }
@@ -584,6 +589,7 @@ private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
     func updateUIView(_ uiView: AnchorView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.attachIfNeeded(to: uiView)
+        context.coordinator.syncEnabledState()
     }
 
     static func dismantleUIView(_ uiView: AnchorView, coordinator: Coordinator) {
@@ -614,15 +620,23 @@ private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
         func attachIfNeeded(to anchor: UIView) {
             anchorView = anchor
             guard let targetHost = Self.enclosingControllerView(for: anchor) else { return }
-            if hostView === targetHost, panGesture != nil { return }
+            if hostView === targetHost, let pan = panGesture {
+                pan.isEnabled = parent.isEnabled
+                return
+            }
             detach()
 
             let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
             pan.delegate = self
             pan.cancelsTouchesInView = false
+            pan.isEnabled = parent.isEnabled
             targetHost.addGestureRecognizer(pan)
             hostView = targetHost
             panGesture = pan
+        }
+
+        func syncEnabledState() {
+            panGesture?.isEnabled = parent.isEnabled
         }
 
         private static func enclosingControllerView(for view: UIView) -> UIView? {
@@ -647,13 +661,21 @@ private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard parent.isEnabled,
                   let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  pan.numberOfTouches == 1,
                   let host = hostView,
-                  let anchor = anchorView else {
+                  let anchor = anchorView,
+                  anchor.window != nil,
+                  !anchor.isHidden,
+                  host.window?.rootViewController?.presentedViewController == nil else {
                 return false
             }
 
             let pointInAnchor = pan.location(in: anchor)
             guard anchor.bounds.contains(pointInAnchor) else { return false }
+
+            let pointInHost = pan.location(in: host)
+            // Keep the leading edge free for NavigationStack interactive pop gestures.
+            guard pointInHost.x >= 24 else { return false }
 
             let velocity = pan.velocity(in: host)
             guard abs(velocity.x) > abs(velocity.y) * 1.25 else { return false }
@@ -661,7 +683,6 @@ private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
             if velocity.x < 0 && !parent.canSwipeLeft { return false }
             if velocity.x > 0 && !parent.canSwipeRight { return false }
 
-            let pointInHost = pan.location(in: host)
             if let hitView = host.hitTest(pointInHost, with: nil),
                Self.isInsideListCell(hitView) {
                 return false
@@ -674,7 +695,7 @@ private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            otherGestureRecognizer.view is UIScrollView
+            false
         }
 
         @objc private func handlePan(_ pan: UIPanGestureRecognizer) {

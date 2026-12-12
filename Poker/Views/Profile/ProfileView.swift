@@ -7,11 +7,6 @@ import UIKit
 import AppKit
 #endif
 
-private struct ShareBackupPayload: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
 struct ProfileView: View {
     let sessions: [PokerSession]
     let settlements: [GameSettlement]
@@ -21,7 +16,6 @@ struct ProfileView: View {
     @Environment(AppLockManager.self) private var appLock
 
     @State private var showClearAllConfirmation: Bool = false
-    @State private var shareBackupPayload: ShareBackupPayload? = nil
     @State private var showBackupImporter: Bool = false
     @State private var pendingImportArchive: PokerBackupArchive? = nil
     @State private var statusBanner: String? = nil
@@ -58,12 +52,6 @@ struct ProfileView: View {
                     statusBanner = message
                 }
             }
-            #if os(iOS)
-            .sheet(item: $shareBackupPayload) { payload in
-                ActivityShareSheet(activityItems: [payload.url])
-                    .ignoresSafeArea()
-            }
-            #endif
             .fileImporter(
                 isPresented: $showBackupImporter,
                 allowedContentTypes: [.json],
@@ -311,7 +299,7 @@ struct ProfileView: View {
                 settlements: settlements
             )
             #if os(iOS)
-            shareBackupPayload = ShareBackupPayload(url: url)
+            SystemSharePresenter.present(items: [url])
             #elseif canImport(AppKit)
             let panel = NSSavePanel()
             panel.nameFieldStringValue = url.lastPathComponent
@@ -366,18 +354,6 @@ struct ProfileView: View {
         }
     }
 }
-
-#if os(iOS)
-private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let activityItems: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-#endif
 
 private struct ContactUsView: View {
     let email: String

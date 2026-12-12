@@ -14,13 +14,6 @@ private enum InlinePlayerField: Hashable {
     case location
 }
 
-#if canImport(UIKit)
-private struct ActivitySharePayload: Identifiable {
-    let id = UUID()
-    let items: [Any]
-}
-#endif
-
 private struct ShareImagePayload: Identifiable {
     let id = UUID()
     let title: String
@@ -45,6 +38,7 @@ struct SettlementDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
 
     @FocusState private var focusedField: InlinePlayerField?
     @State private var swipedRowID: UUID? = nil
@@ -54,6 +48,7 @@ struct SettlementDetailView: View {
     @State private var didInitializeGameInfo: Bool = false
     @State private var showBalancePreview: Bool = false
     @State private var shareImagePayload: ShareImagePayload? = nil
+    @State private var isExportingShareImage: Bool = false
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
     @State private var actionToastMessage: String? = nil
@@ -195,6 +190,7 @@ struct SettlementDetailView: View {
                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
                 )
                 .padding(.top, 10)
+                .allowsHitTesting(false)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -981,7 +977,7 @@ struct SettlementDetailView: View {
         .environment(\.colorScheme, colorScheme)
 
         let renderer = ImageRenderer(content: cardView)
-        renderer.scale = 3.0
+        renderer.scale = min(max(displayScale, 2.0), 3.0)
         renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
         return renderer.uiImage
     }
@@ -1003,7 +999,7 @@ struct SettlementDetailView: View {
         .environment(\.colorScheme, colorScheme)
 
         let renderer = ImageRenderer(content: cardView)
-        renderer.scale = 3.0
+        renderer.scale = min(max(displayScale, 2.0), 3.0)
         renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
         return renderer.nsImage
     }
@@ -1014,8 +1010,17 @@ struct SettlementDetailView: View {
         summary: SettlementSummary,
         transfers: [TransferInstruction]
     ) {
-        if let image = renderShareImage(records: records, summary: summary, transfers: transfers) {
-            shareImagePayload = ShareImagePayload(title: settlement.displayTitle, image: image)
+        guard !isExportingShareImage else { return }
+        isExportingShareImage = true
+        let title = settlement.displayTitle
+        // Let the toolbar Menu finish its UIKit dismissal animation before rendering & presenting
+        // the preview sheet, preventing UIContextMenu + Sheet transition collisions on iOS.
+        Task { @MainActor in
+            defer { isExportingShareImage = false }
+            try? await Task.sleep(for: .milliseconds(140))
+            if let image = renderShareImage(records: records, summary: summary, transfers: transfers) {
+                shareImagePayload = ShareImagePayload(title: title, image: image)
+            }
         }
     }
 
@@ -1024,13 +1029,18 @@ struct SettlementDetailView: View {
         summary: SettlementSummary,
         transfers: [TransferInstruction]
     ) {
-        guard let image = renderShareImage(records: records, summary: summary, transfers: transfers) else {
-            savePhotoErrorMessage = "无法生成结算图片，请稍后重试。"
-            return
-        }
-        Task {
+        guard !isExportingShareImage else { return }
+        isExportingShareImage = true
+        let suggestedName = "\(settlement.displayTitle)-结算单"
+        Task { @MainActor in
+            defer { isExportingShareImage = false }
+            try? await Task.sleep(for: .milliseconds(140))
+            guard let image = renderShareImage(records: records, summary: summary, transfers: transfers) else {
+                savePhotoErrorMessage = "无法生成结算图片，请稍后重试。"
+                return
+            }
             do {
-                let saved = try await SettlementPhotoSaver.save(image: image, suggestedName: "\(settlement.displayTitle)-结算单")
+                let saved = try await SettlementPhotoSaver.save(image: image, suggestedName: suggestedName)
                 if saved {
                     PokerTheme.hapticImpact()
                     showActionToast("已保存图片到手机相册")
@@ -1639,6 +1649,10 @@ private struct SwipeToDeleteRow<Content: View>: View {
                 }
             }
         }
+        .onDisappear {
+            isDragging = false
+            dragAxis = .undecided
+        }
         .contextMenu {
             Button(role: .destructive) {
                 onDelete()
@@ -2194,7 +2208,7 @@ private struct SettlementShareImagePreviewSheet: View {
     let title: String
     #if canImport(UIKit)
     let image: UIImage?
-    @State private var sharePayload: ActivitySharePayload? = nil
+    @State private var isPresentingShare: Bool = false
     #elseif canImport(AppKit)
     let image: NSImage?
     #endif
@@ -2253,8 +2267,16 @@ private struct SettlementShareImagePreviewSheet: View {
 
                         #if canImport(UIKit)
                         Button {
+                            guard !isPresentingShare else { return }
+                            isPresentingShare = true
                             PokerTheme.hapticImpact()
-                            sharePayload = ActivitySharePayload(items: [image])
+                            let itemSource = ShareImageActivityItemSource(
+                                image: image,
+                                title: "\(title) 结算单"
+                            )
+                            SystemSharePresenter.present(items: [itemSource]) {
+                                isPresentingShare = false
+                            }
                         } label: {
                             Label("分享图片", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
@@ -2262,6 +2284,7 @@ private struct SettlementShareImagePreviewSheet: View {
                                 .padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent)
+                        .disabled(isPresentingShare)
                         #elseif canImport(AppKit)
                         ShareLink(
                             item: Image(nsImage: image),
@@ -2291,11 +2314,6 @@ private struct SettlementShareImagePreviewSheet: View {
                     Button("关闭") { dismiss() }
                 }
             }
-            #if canImport(UIKit)
-            .sheet(item: $sharePayload) { payload in
-                ActivityShareSheet(items: payload.items)
-            }
-            #endif
             .alert(
                 "无法保存图片",
                 isPresented: Binding(
@@ -2329,14 +2347,22 @@ private enum SettlementPhotoSaver {
     }
 
     #if canImport(UIKit)
-    @MainActor
     static func save(image: UIImage, suggestedName: String) async throws -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
             throw SaveError.permissionDenied
         }
+        // Encode PNG off the main thread so saving a high-DPI settlement card never stalls UI scrolling.
+        let pngData: Data = try await Task.detached(priority: .userInitiated) {
+            guard let data = image.pngData() else {
+                throw SaveError.encodingFailed
+            }
+            return data
+        }.value
+
         try await PHPhotoLibrary.shared().performChanges {
-            PHAssetChangeRequest.creationRequestForAsset(from: image)
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: pngData, options: nil)
         }
         return true
     }
@@ -2360,15 +2386,3 @@ private enum SettlementPhotoSaver {
     }
     #endif
 }
-
-#if canImport(UIKit)
-private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-#endif
