@@ -31,6 +31,7 @@ enum AppBackupService {
                 location: table.location,
                 blinds: table.blinds,
                 defaultBuyIn: table.defaultBuyIn,
+                chipScaleDivisor: table.effectiveScaleDivisor,
                 durationHours: table.durationHours,
                 notes: table.notes,
                 syncedSessionID: table.syncedSessionID,
@@ -223,6 +224,7 @@ enum AppBackupService {
             location: dto.location,
             blinds: dto.blinds,
             defaultBuyIn: dto.defaultBuyIn,
+            chipScaleDivisor: dto.chipScaleDivisor ?? 1.0,
             durationHours: dto.durationHours,
             notes: dto.notes,
             syncedSessionID: dto.syncedSessionID
@@ -254,6 +256,7 @@ enum AppBackupService {
             location: settlement.location,
             blinds: settlement.blinds,
             defaultBuyIn: settlement.defaultBuyIn,
+            chipScaleDivisor: settlement.effectiveScaleDivisor,
             durationHours: settlement.durationHours,
             syncedSessionID: settlement.syncedSessionID,
             players: settlement.playerRecords

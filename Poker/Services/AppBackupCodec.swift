@@ -32,10 +32,37 @@ struct BackupSettlementDTO: Codable, Equatable, Identifiable, Sendable {
     let location: String
     let blinds: String
     let defaultBuyIn: Double
+    let chipScaleDivisor: Double?
     let durationHours: Double
     let notes: String
     let syncedSessionID: UUID?
     let players: [BackupSettlementPlayerDTO]
+
+    init(
+        id: UUID,
+        date: Date,
+        createdAt: Date,
+        location: String,
+        blinds: String,
+        defaultBuyIn: Double,
+        chipScaleDivisor: Double? = nil,
+        durationHours: Double,
+        notes: String,
+        syncedSessionID: UUID?,
+        players: [BackupSettlementPlayerDTO]
+    ) {
+        self.id = id
+        self.date = date
+        self.createdAt = createdAt
+        self.location = location
+        self.blinds = blinds
+        self.defaultBuyIn = defaultBuyIn
+        self.chipScaleDivisor = chipScaleDivisor
+        self.durationHours = durationHours
+        self.notes = notes
+        self.syncedSessionID = syncedSessionID
+        self.players = players
+    }
 }
 
 struct PokerBackupArchive: Codable, Equatable, Sendable {
