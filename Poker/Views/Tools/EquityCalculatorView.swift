@@ -64,17 +64,17 @@ struct EquityCalculatorView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 14) {
-                    playersSection
-                    communityCardsSection
+                VStack(spacing: 12) {
+                    matchupCard
+                    communityCardsCard
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            cardPickerKeyboard
+            cardPickerDock
         }
         .background(PokerTheme.groupedBackground)
         .navigationTitle("胜率计算")
@@ -104,134 +104,201 @@ struct EquityCalculatorView: View {
         }
     }
 
-    // MARK: - Top Section: P1 & P2 Cards
+    // MARK: - 1. Unified P1 vs P2 Matchup Card
 
-    private var playersSection: some View {
-        HStack(spacing: 12) {
-            playerCard(
-                title: "P1",
-                firstSlot: .p1First,
-                secondSlot: .p1Second,
-                isFocused: activeSlot.isP1,
-                equity: result?.p1Equity,
-                winRate: result?.p1WinRate,
-                tieRate: result?.tieRate,
-                opponentEquity: result?.p2Equity
-            )
+    private var matchupCard: some View {
+        let p1Eq = result?.p1Equity
+        let p2Eq = result?.p2Equity
+        let p1Ahead = (p1Eq ?? 0) - (p2Eq ?? 0) > 0.0005
+        let p2Ahead = (p2Eq ?? 0) - (p1Eq ?? 0) > 0.0005
 
-            playerCard(
-                title: "P2",
-                firstSlot: .p2First,
-                secondSlot: .p2Second,
-                isFocused: activeSlot.isP2,
-                equity: result?.p2Equity,
-                winRate: result?.p2WinRate,
-                tieRate: result?.tieRate,
-                opponentEquity: result?.p1Equity
-            )
-        }
-    }
+        return VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                // P1 Column
+                VStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text("P1")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(activeSlot.isP1 ? Color.accentColor : .primary)
 
-    private func playerCard(
-        title: String,
-        firstSlot: EquitySlot,
-        secondSlot: EquitySlot,
-        isFocused: Bool,
-        equity: Double?,
-        winRate: Double?,
-        tieRate: Double?,
-        opponentEquity: Double?
-    ) -> some View {
-        let equityColor = equityHighlightColor(equity: equity, opponentEquity: opponentEquity)
+                        if p1Ahead {
+                            leadBadge
+                        }
+                        Spacer(minLength: 0)
+                    }
 
-        return VStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(isFocused ? Color.accentColor : .primary)
+                    HStack(spacing: 8) {
+                        slotCardButton(for: .p1First, height: 78)
+                        slotCardButton(for: .p1Second, height: 78)
+                    }
+                }
+                .frame(maxWidth: .infinity)
 
-                if let equity, let opponentEquity, equity - opponentEquity > 0.0005 {
-                    Text("领先")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.green)
+                // Center VS Divider
+                VStack(spacing: 4) {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.18))
+                        .frame(width: 1, height: 22)
+
+                    Text("VS")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(Color.green.opacity(0.14))
+                                .fill(PokerTheme.tertiaryBackground)
                         )
+
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.18))
+                        .frame(width: 1, height: 22)
                 }
+                .padding(.top, 18)
+
+                // P2 Column
+                VStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        if p2Ahead {
+                            leadBadge
+                        }
+                        Text("P2")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(activeSlot.isP2 ? Color.accentColor : .primary)
+                    }
+
+                    HStack(spacing: 8) {
+                        slotCardButton(for: .p2First, height: 78)
+                        slotCardButton(for: .p2Second, height: 78)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 8) {
-                slotCardButton(for: firstSlot, height: 74)
-                slotCardButton(for: secondSlot, height: 74)
-            }
+            Divider()
 
-            VStack(spacing: 3) {
-                Text(formattedPercent(equity))
-                    .font(.system(.title2, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(equityColor)
+            // Live Equity Visual Bar + Percentages
+            VStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(formattedPercent(p1Eq))
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(p1Ahead ? Color.accentColor : (p1Eq == nil ? .secondary : .primary))
 
-                HStack(spacing: 8) {
-                    Text("赢: \(formattedPercent(winRate))")
-                    Text("平: \(formattedPercent(tieRate))")
+                    Spacer()
+
+                    if isCalculating {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else if let result {
+                        Text(result.isExact ? "精确 · \(result.samples) 局" : "模拟 · \(result.samples / 1000)k 次")
+                            .font(.caption2.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(PokerTheme.tertiaryBackground)
+                            )
+                    } else {
+                        Text("选满双方手牌自动计算")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Spacer()
+
+                    Text(formattedPercent(p2Eq))
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(p2Ahead ? .orange : (p2Eq == nil ? .secondary : .primary))
+                }
+
+                GeometryReader { geo in
+                    let ratio = p1Eq ?? 0.5
+                    let hasResult = result != nil
+                    HStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(hasResult ? Color.accentColor : PokerTheme.tertiaryBackground)
+                            .frame(width: max(6, geo.size.width * ratio))
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(hasResult ? Color.orange.opacity(0.85) : PokerTheme.tertiaryBackground)
+                    }
+                    .animation(.easeOut(duration: 0.22), value: ratio)
+                }
+                .frame(height: 7)
+
+                HStack {
+                    Text("赢 \(formattedPercent(result?.p1WinRate))")
+                    Spacer()
+                    Text("平 \(formattedPercent(result?.tieRate))")
+                    Spacer()
+                    Text("赢 \(formattedPercent(result?.p2WinRate))")
                 }
                 .font(.caption2.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
             }
         }
-        .frame(maxWidth: .infinity)
-        .pokerCard(padding: 12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(isFocused ? Color.accentColor.opacity(0.55) : Color.clear, lineWidth: 1.5)
-        )
+        .pokerCard(padding: 16)
     }
 
-    // MARK: - Middle Section: 5 Community Cards
+    private var leadBadge: some View {
+        Text("领先")
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .foregroundStyle(.green)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(Color.green.opacity(0.14))
+            )
+    }
 
-    private var communityCardsSection: some View {
+    // MARK: - 2. Community Cards Card
+
+    private var communityCardsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("公共牌")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
 
                 Spacer()
 
-                if let result {
-                    Text(result.isExact ? "精确计算（\(result.samples) 局）" : "蒙特卡洛模拟（\(result.samples) 次）")
-                        .font(.caption2.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("选满 P1、P2 手牌自动计算")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                Text(boardStageLabel)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 6) {
-                communitySlotColumn(slot: .flop1, label: " ")
-                communitySlotColumn(slot: .flop2, label: "翻牌")
+                communitySlotColumn(slot: .flop1, label: "Flop")
+                communitySlotColumn(slot: .flop2, label: " ")
                 communitySlotColumn(slot: .flop3, label: " ")
-                communitySlotColumn(slot: .turn, label: "转牌")
-                communitySlotColumn(slot: .river, label: "河牌")
+                communitySlotColumn(slot: .turn, label: "Turn")
+                communitySlotColumn(slot: .river, label: "River")
             }
         }
-        .pokerCard(padding: 12)
+        .pokerCard(padding: 14)
+    }
+
+    private var boardStageLabel: String {
+        switch boardCards.count {
+        case 0: return "翻前"
+        case 3: return "翻牌圈"
+        case 4: return "转牌圈"
+        case 5: return "河牌圈"
+        default: return "已选 \(boardCards.count) 张"
+        }
     }
 
     private func communitySlotColumn(slot: EquitySlot, label: String) -> some View {
-        VStack(spacing: 6) {
-            slotCardButton(for: slot, height: 72)
+        VStack(spacing: 5) {
+            slotCardButton(for: slot, height: 70)
             Text(label)
-                .font(.caption2)
+                .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -248,21 +315,35 @@ struct EquityCalculatorView: View {
         } label: {
             ZStack {
                 if let card {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    let tint = suitColor(card.suit)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(filledCardBackground)
-                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08), radius: 3, x: 0, y: 1)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(tint.opacity(colorScheme == .dark ? 0.10 : 0.04))
+                        )
+                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.07), radius: 3, x: 0, y: 1.5)
 
-                    VStack(spacing: 2) {
-                        Text(card.rank.shortLabel)
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                        Text(card.suit.symbol)
-                            .font(.system(size: 17))
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text(card.rank.shortLabel)
+                                .font(.system(size: 17, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                            Spacer(minLength: 0)
+                        }
+                        Spacer(minLength: 0)
+                        HStack {
+                            Spacer(minLength: 0)
+                            Text(card.suit.symbol)
+                                .font(.system(size: 20))
+                        }
                     }
-                    .foregroundStyle(suitColor(card.suit))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 6)
                 } else {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(PokerTheme.tertiaryBackground.opacity(0.65))
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(isSelected ? Color.accentColor.opacity(0.08) : PokerTheme.tertiaryBackground.opacity(0.55))
 
                     Image(systemName: "plus")
                         .font(.caption.weight(.semibold))
@@ -271,38 +352,45 @@ struct EquityCalculatorView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.accentColor : Color.secondary.opacity(card == nil ? 0.25 : 0.16),
-                        lineWidth: isSelected ? 2 : 1
-                    )
-            )
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                } else if card == nil {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(
+                            Color.secondary.opacity(0.26),
+                            style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                        )
+                } else {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.16), lineWidth: 0.8)
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(card.map { "\(slot.displayName) \($0.suit.symbol)\($0.rank.shortLabel)" } ?? "\(slot.displayName) 空")
     }
 
-    // MARK: - Bottom Section: Always-Visible 52-Card Keyboard
+    // MARK: - 3. Minimalist 4-Suit Tinted Keyboard Dock
 
-    private var cardPickerKeyboard: some View {
-        VStack(spacing: 8) {
-            Divider()
-
-            HStack(spacing: 10) {
+    private var cardPickerDock: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(Color.accentColor)
-                        .frame(width: 7, height: 7)
-                    Text("当前：\(activeSlot.displayName)")
+                        .frame(width: 6, height: 6)
+                    Text(activeSlot.displayName)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
-
-                    if isCalculating {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(PokerTheme.tertiaryBackground)
+                )
 
                 Spacer()
 
@@ -314,10 +402,10 @@ struct EquityCalculatorView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(hasAnyCard ? Color.red : Color.secondary)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(hasAnyCard ? Color.red.opacity(0.12) : PokerTheme.tertiaryBackground)
+                                .fill(hasAnyCard ? Color.red.opacity(0.11) : PokerTheme.tertiaryBackground)
                         )
                 }
                 .buttonStyle(.plain)
@@ -331,7 +419,7 @@ struct EquityCalculatorView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(hasAnyCard ? Color.primary : Color.secondary)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(PokerTheme.tertiaryBackground)
@@ -341,49 +429,59 @@ struct EquityCalculatorView: View {
                 .disabled(!hasAnyCard)
             }
             .padding(.horizontal, 12)
+            .padding(.top, 10)
 
-            VStack(spacing: 5) {
+            VStack(spacing: 6) {
                 ForEach(CardSuit.allCases) { suit in
+                    let tint = suitColor(suit)
                     HStack(spacing: 3) {
+                        Text(suit.symbol)
+                            .font(.system(size: 16))
+                            .foregroundStyle(tint)
+                            .frame(width: 22, height: 40)
+
                         ForEach(CardRank.descendingCases) { rank in
                             let card = PlayingCard(rank: rank, suit: suit)
                             let isUsed = usedCardIDs.contains(card.id)
-                            keyboardCardKey(card: card, isUsed: isUsed)
+                            keyboardRankKey(card: card, tint: tint, isUsed: isUsed)
                         }
                     }
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .padding(.bottom, 10)
         }
-        .background(PokerTheme.cardBackground)
+        .background(
+            UnevenRoundedRectangle(
+                topLeadingRadius: 20,
+                bottomLeadingRadius: 0,
+                bottomTrailingRadius: 0,
+                topTrailingRadius: 20,
+                style: .continuous
+            )
+            .fill(PokerTheme.cardBackground)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: -3)
+        )
     }
 
-    private func keyboardCardKey(card: PlayingCard, isUsed: Bool) -> some View {
+    private func keyboardRankKey(card: PlayingCard, tint: Color, isUsed: Bool) -> some View {
         Button {
             PokerTheme.hapticSelection()
             selectCard(card)
         } label: {
-            VStack(spacing: 1) {
-                Text(card.rank.shortLabel)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                Text(card.suit.symbol)
-                    .font(.system(size: 11))
-            }
-            .foregroundStyle(suitColor(card.suit))
-            .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(keycapBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 0.6)
-                    )
-            )
-            .opacity(isUsed ? 0.2 : 1.0)
+            Text(card.rank.shortLabel)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .minimumScaleFactor(0.75)
+                .lineLimit(1)
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(tint.opacity(colorScheme == .dark ? 0.14 : 0.09))
+                )
+                .opacity(isUsed ? 0.18 : 1.0)
         }
         .buttonStyle(.plain)
         .disabled(isUsed)
@@ -449,31 +547,16 @@ struct EquityCalculatorView: View {
         colorScheme == .dark ? Color(white: 0.16) : .white
     }
 
-    private var keycapBackground: Color {
-        colorScheme == .dark ? Color(white: 0.18) : .white
-    }
-
     private func suitColor(_ suit: CardSuit) -> Color {
         switch suit {
         case .spades:
-            return colorScheme == .dark ? .white : Color(red: 0.12, green: 0.13, blue: 0.16)
+            return colorScheme == .dark ? Color(white: 0.92) : Color(red: 0.14, green: 0.16, blue: 0.20)
         case .hearts:
-            return Color(red: 0.88, green: 0.18, blue: 0.22)
+            return Color(red: 0.88, green: 0.20, blue: 0.24)
         case .clubs:
-            return Color(red: 0.11, green: 0.65, blue: 0.34)
+            return Color(red: 0.11, green: 0.65, blue: 0.36)
         case .diamonds:
-            return Color(red: 0.13, green: 0.48, blue: 0.90)
-        }
-    }
-
-    private func equityHighlightColor(equity: Double?, opponentEquity: Double?) -> Color {
-        guard let equity, let opponentEquity else { return .secondary }
-        if equity - opponentEquity > 0.0005 {
-            return .green
-        } else if opponentEquity - equity > 0.0005 {
-            return .primary
-        } else {
-            return .orange
+            return Color(red: 0.14, green: 0.49, blue: 0.90)
         }
     }
 
