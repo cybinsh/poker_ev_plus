@@ -36,7 +36,7 @@ enum CSVExporter {
         let csv = generateCSV(from: sessions)
         let dateStamp = PokerFormatters.fullDate(Date())
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("EV+战绩导出-\(dateStamp).csv")
+            .appendingPathComponent("德州记战绩导出-\(dateStamp).csv")
         try csv.write(to: url, atomically: true, encoding: .utf8)
         return url
     }

@@ -213,7 +213,7 @@ final class AppLockManager {
         do {
             let success = try await context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: "解锁 EV+，查看你的对局战绩与多人结算"
+                localizedReason: "解锁德州记，查看你的对局战绩与多人结算"
             )
             if success {
                 isDecoyMode = false

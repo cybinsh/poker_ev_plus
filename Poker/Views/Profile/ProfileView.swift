@@ -79,7 +79,7 @@ struct ProfileView: View {
                     NavigationLink {
                         FeaturePlaceholderView(
                             title: "给 App 评分",
-                            subtitle: "喜欢 EV+ 的话，欢迎在 App Store 给我们留下好评。",
+                            subtitle: "喜欢德州记的话，欢迎在 App Store 给我们留下好评。",
                             systemImage: "star.fill",
                             tint: .orange
                         )
