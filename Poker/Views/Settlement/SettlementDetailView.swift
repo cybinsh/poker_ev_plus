@@ -56,7 +56,7 @@ struct SettlementDetailView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(PokerTheme.groupedBackground)
-        .navigationTitle("多人结算")
+        .navigationTitle("多人对局")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -64,7 +64,7 @@ struct SettlementDetailView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("多人结算")
+                Text("多人对局")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)

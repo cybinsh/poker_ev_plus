@@ -91,7 +91,7 @@ struct ProfileView: View {
                     pendingImportArchive = nil
                 }
             } message: { archive in
-                Text("备份日期：\(PokerFormatters.fullDate(archive.exportedAt))\n包含 \(archive.sessions.count) 场个人战绩、\(archive.settlements.count) 局多人结算。")
+                Text("备份日期：\(PokerFormatters.fullDate(archive.exportedAt))\n包含 \(archive.sessions.count) 场个人战绩、\(archive.settlements.count) 局多人对局。")
             }
             .alert("确认清除所有数据？", isPresented: $showClearAllConfirmation) {
                 Button("确认清除", role: .destructive) {
@@ -101,7 +101,7 @@ struct ProfileView: View {
                             preferences: preferences,
                             isDecoyMode: appLock.isDecoyMode
                         )
-                        statusBanner = "已清除所有战绩、多人结算与个人档案数据。"
+                        statusBanner = "已清除所有战绩、多人对局与个人档案数据。"
                         prepareBackupExport()
                         PokerTheme.hapticImpact()
                     } catch {
@@ -110,7 +110,7 @@ struct ProfileView: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将清空本机 \(sessions.count) 场个人战绩、\(settlements.count) 局多人结算及个人档案（开屏密码与偏好设置不受影响）。此操作无法撤销，建议先备份 JSON。")
+                Text("将清空本机 \(sessions.count) 场个人战绩、\(settlements.count) 局多人对局及个人档案（开屏密码与偏好设置不受影响）。此操作无法撤销，建议先备份 JSON。")
             }
         }
     }
@@ -161,7 +161,7 @@ struct ProfileView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         } else {
-                            Text("本机档案 · 个人战绩 \(sessions.count) 场 · 多人结算 \(settlements.count) 局")
+                            Text("本机档案 · 个人战绩 \(sessions.count) 场 · 多人对局 \(settlements.count) 局")
                                 .font(.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -299,7 +299,7 @@ struct ProfileView: View {
             if let statusBanner {
                 Text(statusBanner)
             } else {
-                Text("所有数据均保存在本机。JSON 备份包含个人档案、全部战绩与多人结算，可用于离线防丢与换机无损迁移。")
+                Text("所有数据均保存在本机。JSON 备份包含个人档案、全部战绩与多人对局，可用于离线防丢与换机无损迁移。")
             }
         }
     }

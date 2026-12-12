@@ -117,6 +117,34 @@ enum SettlementCreationHelper {
         return newTable
     }
 
+    @discardableResult
+    static func createQuickSettlement(
+        preferences: AppPreferences,
+        context: ModelContext,
+        isDecoyMode: Bool
+    ) -> GameSettlement {
+        let preferredBlinds: String
+        if !isDecoyMode && !preferences.userProfile.trimmedFavoriteBlinds.isEmpty {
+            preferredBlinds = preferences.userProfile.trimmedFavoriteBlinds
+        } else {
+            preferredBlinds = preferences.defaultBlinds
+        }
+
+        let meName = isDecoyMode ? "我" : preferences.userProfile.settlementDisplayName
+        let initialPlayers = [SelectablePlayerCandidate(name: meName, isMe: true)]
+
+        return createSettlement(
+            date: Date(),
+            location: "",
+            blinds: preferredBlinds,
+            defaultBuyIn: 400,
+            durationHours: preferences.defaultDurationHours,
+            initialPlayers: initialPlayers,
+            context: context,
+            isDecoyMode: isDecoyMode
+        )
+    }
+
     static func deleteSettlement(
         _ settlement: GameSettlement,
         context: ModelContext,

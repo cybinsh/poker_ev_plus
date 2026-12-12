@@ -11,6 +11,7 @@ private enum AppTab: Hashable {
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
     @Query(sort: \PokerSession.date, order: .reverse) private var sessions: [PokerSession]
     @Query(sort: \GameSettlement.createdAt, order: .reverse) private var settlements: [GameSettlement]
@@ -23,7 +24,6 @@ struct ContentView: View {
 
     @State private var showAddSession: Bool = false
     @State private var editingSession: PokerSession? = nil
-    @State private var showNewSettlement: Bool = false
 
     private var records: [SessionRecord] {
         sessions.map(\.record)
@@ -37,25 +37,10 @@ struct ContentView: View {
         PokerAnalyticsEngine.suggestedBlinds(from: records)
     }
 
-    private var suggestedSettlementLocations: [String] {
-        SettlementCreationHelper.suggestedLocations(from: settlements)
-    }
-
-    private var lastGamePlayerCandidates: [SelectablePlayerCandidate] {
-        SettlementCreationHelper.lastGamePlayerCandidates(from: settlements)
-    }
-
-    private var otherHistoricalPlayerCandidates: [SelectablePlayerCandidate] {
-        SettlementCreationHelper.otherHistoricalPlayerCandidates(from: settlements)
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
-                HomeView(
-                    sessionCount: sessions.count,
-                    onStartSessionTap: { showAddSession = true }
-                )
+                HomeView(onStartGameTap: { startNewMultiplayerGame() })
                     .tabItem {
                         Label("首页", systemImage: "square.grid.2x2")
                     }
@@ -69,7 +54,7 @@ struct ContentView: View {
                     pendingSettlement: $pendingSettlement,
                     onAddSessionTap: { showAddSession = true },
                     onEditSession: { session in editingSession = session },
-                    onRequestNewSettlement: { showNewSettlement = true }
+                    onRequestNewSettlement: { startNewMultiplayerGame() }
                 )
                 .tabItem {
                     Label("战绩", systemImage: "list.bullet.rectangle")
@@ -81,7 +66,7 @@ struct ContentView: View {
                         #if os(iOS)
                         Text("")
                         #else
-                        Label("新建结算", systemImage: "plus.circle.fill")
+                        Label("新建对局", systemImage: "plus.circle.fill")
                         #endif
                     }
                     .tag(AppTab.createSettlement)
@@ -114,7 +99,7 @@ struct ContentView: View {
             if newTab == .createSettlement {
                 selectedTab = lastNonActionTab
                 PokerTheme.hapticImpact()
-                showNewSettlement = true
+                startNewMultiplayerGame()
             } else {
                 lastNonActionTab = newTab
             }
@@ -133,38 +118,26 @@ struct ContentView: View {
                 suggestedBlinds: suggestedBlinds
             )
         }
-        .sheet(isPresented: $showNewSettlement) {
-            NewSettlementSheet(
-                existingSettlement: nil,
-                suggestedLocations: suggestedSettlementLocations,
-                suggestedBlinds: suggestedBlinds,
-                lastGamePlayers: lastGamePlayerCandidates,
-                otherHistoricalPlayers: otherHistoricalPlayerCandidates
-            ) { date, location, blinds, defaultBuyIn, durationHours, initialPlayers in
-                let created = SettlementCreationHelper.createSettlement(
-                    date: date,
-                    location: location,
-                    blinds: blinds,
-                    defaultBuyIn: defaultBuyIn,
-                    durationHours: durationHours,
-                    initialPlayers: initialPlayers,
-                    context: modelContext,
-                    isDecoyMode: appLock.isDecoyMode
-                )
-                pendingSettlement = created
-                recordsSegment = .settlement
-                recordsNavigationPath = [.settlement(created.id)]
-                selectedTab = .records
-                lastNonActionTab = .records
-            }
-        }
+    }
+
+    private func startNewMultiplayerGame() {
+        let created = SettlementCreationHelper.createQuickSettlement(
+            preferences: preferences,
+            context: modelContext,
+            isDecoyMode: appLock.isDecoyMode
+        )
+        pendingSettlement = created
+        recordsSegment = .settlement
+        recordsNavigationPath = [.settlement(created.id)]
+        selectedTab = .records
+        lastNonActionTab = .records
     }
 
     #if os(iOS)
     private var centerCreateButton: some View {
         Button {
             PokerTheme.hapticImpact()
-            showNewSettlement = true
+            startNewMultiplayerGame()
         } label: {
             ZStack {
                 Circle()
@@ -178,7 +151,7 @@ struct ContentView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("新建多人结算")
+        .accessibilityLabel("新建多人对局")
         .padding(.bottom, 6)
     }
     #endif

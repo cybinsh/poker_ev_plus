@@ -93,11 +93,11 @@ struct BackupRestoreSummary: Equatable, Sendable {
                 return "备份中的数据本机均已存在，未新增重复记录。"
             }
             if skippedTotal > 0 {
-                return "合并完成：新增 \(importedSessions) 场个人战绩、\(importedSettlements) 局多人结算（跳过 \(skippedTotal) 条已存在记录）。"
+                return "合并完成：新增 \(importedSessions) 场个人战绩、\(importedSettlements) 局多人对局（跳过 \(skippedTotal) 条已存在记录）。"
             }
-            return "合并完成：新增 \(importedSessions) 场个人战绩、\(importedSettlements) 局多人结算。"
+            return "合并完成：新增 \(importedSessions) 场个人战绩、\(importedSettlements) 局多人对局。"
         case .replace:
-            return "已完整恢复 \(importedSessions) 场个人战绩与 \(importedSettlements) 局多人结算。"
+            return "已完整恢复 \(importedSessions) 场个人战绩与 \(importedSettlements) 局多人对局。"
         }
     }
 }

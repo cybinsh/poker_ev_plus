@@ -8,7 +8,7 @@ enum RecordsRoute: Hashable {
 
 enum RecordsSegment: String, CaseIterable, Identifiable {
     case personal = "个人战绩"
-    case settlement = "多人结算"
+    case settlement = "多人对局"
 
     var id: String { rawValue }
 }
@@ -152,7 +152,7 @@ struct RecordsHubView: View {
                     } else {
                         EmptyStateView(
                             title: "该对局已删除",
-                            subtitle: "请返回多人结算列表查看其他对局。"
+                            subtitle: "请返回多人对局列表查看其他对局。"
                         )
                         .padding(16)
                         .background(PokerTheme.groupedBackground)

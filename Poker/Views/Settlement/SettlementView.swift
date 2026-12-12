@@ -18,7 +18,7 @@ struct SettlementListContentView: View {
             }
         }
         .alert(
-            "确认删除这场多人结算？",
+            "确认删除这场多人对局？",
             isPresented: Binding(
                 get: { settlementToDelete != nil },
                 set: { if !$0 { settlementToDelete = nil } }
@@ -42,9 +42,9 @@ struct SettlementListContentView: View {
     private var emptyHistoryView: some View {
         ScrollView {
             EmptyStateView(
-                title: "还没有多人结算记录",
-                subtitle: "新建一场多人结算，记录每位玩家的初始分与结算分，总分不平时一键按比例配平并生成最简结算方案。",
-                buttonTitle: "新建多人结算",
+                title: "还没有多人对局记录",
+                subtitle: "新建一场多人对局，记录每位玩家的买入与带出，总分不平时一键按比例配平并生成最简结算方案。",
+                buttonTitle: "新建多人对局",
                 action: {
                     PokerTheme.hapticImpact()
                     onRequestNewSettlement()
@@ -65,7 +65,7 @@ struct SettlementListContentView: View {
                 }
             } header: {
                 HStack {
-                    Text("历史多人结算 · 共 \(settlements.count) 局")
+                    Text("历史多人对局 · 共 \(settlements.count) 局")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -212,11 +212,11 @@ struct SettlementView: View {
     let settlements: [GameSettlement]
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
 
     @State private var navigationPath: [RecordsRoute] = []
     @State private var pendingSettlement: GameSettlement? = nil
-    @State private var showNewTableSheet: Bool = false
 
     private var suggestedLocations: [String] {
         SettlementCreationHelper.suggestedLocations(from: settlements)
@@ -238,19 +238,19 @@ struct SettlementView: View {
         NavigationStack(path: $navigationPath) {
             SettlementListContentView(
                 settlements: settlements,
-                onRequestNewSettlement: { showNewTableSheet = true },
+                onRequestNewSettlement: { startQuickSettlement() },
                 onDuplicateSettlement: duplicateSettlement,
                 onDeleteSettlement: deleteSettlement
             )
-            .pokerPageNavigationBar(title: "结算") {
+            .pokerPageNavigationBar(title: "多人对局") {
                 Button {
                     PokerTheme.hapticImpact()
-                    showNewTableSheet = true
+                    startQuickSettlement()
                 } label: {
                     Image(systemName: "plus.circle.fill")
                         .font(.title3)
                 }
-                .accessibilityLabel("新建多人结算")
+                .accessibilityLabel("新建多人对局")
             }
             .navigationDestination(for: RecordsRoute.self) { route in
                 switch route {
@@ -286,25 +286,17 @@ struct SettlementView: View {
                     EmptyView()
                 }
             }
-            .sheet(isPresented: $showNewTableSheet) {
-                NewSettlementSheet(
-                    existingSettlement: nil,
-                    suggestedLocations: suggestedLocations,
-                    suggestedBlinds: suggestedBlinds,
-                    lastGamePlayers: lastGamePlayerCandidates,
-                    otherHistoricalPlayers: otherHistoricalPlayerCandidates
-                ) { date, location, blinds, defaultBuyIn, durationHours, initialPlayers in
-                    createSettlement(
-                        date: date,
-                        location: location,
-                        blinds: blinds,
-                        defaultBuyIn: defaultBuyIn,
-                        durationHours: durationHours,
-                        initialPlayers: initialPlayers
-                    )
-                }
-            }
         }
+    }
+
+    private func startQuickSettlement() {
+        let created = SettlementCreationHelper.createQuickSettlement(
+            preferences: preferences,
+            context: modelContext,
+            isDecoyMode: appLock.isDecoyMode
+        )
+        pendingSettlement = created
+        navigationPath = [.settlement(created.id)]
     }
 
     private func resolveSettlement(id: UUID) -> GameSettlement? {

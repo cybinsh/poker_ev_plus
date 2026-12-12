@@ -155,7 +155,7 @@ struct NewSettlementSheet: View {
                     quickPickPlayersSection
                 }
             }
-            .navigationTitle(existingSettlement == nil ? "新建多人结算" : "编辑多人结算")
+            .navigationTitle(existingSettlement == nil ? "新建多人对局" : "编辑多人对局")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

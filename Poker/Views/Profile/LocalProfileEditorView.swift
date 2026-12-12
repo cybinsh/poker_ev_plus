@@ -64,7 +64,7 @@ struct LocalProfileEditorView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
                         } else {
-                            Text("个人战绩 \(sessionCount) 场 · 多人结算 \(settlementCount) 局")
+                            Text("个人战绩 \(sessionCount) 场 · 多人对局 \(settlementCount) 局")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -152,7 +152,7 @@ struct LocalProfileEditorView: View {
             } header: {
                 Text("档案信息")
             } footer: {
-                Text("档案仅保存在本机，无需联网登录。设置昵称后，新建多人结算将默认以此昵称作为「我」带入，并随全量备份一起保存。")
+                Text("档案仅保存在本机，无需联网登录。设置昵称后，新建多人对局将默认以此昵称作为「我」带入，并随全量备份一起保存。")
             }
         }
         .navigationTitle("个人档案")
