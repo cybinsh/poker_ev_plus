@@ -250,13 +250,7 @@ struct SettlementDetailView: View {
         } content: {
             VStack(alignment: .leading, spacing: 11) {
                 // 日期（YYYY/MM/DD，点击进入二级页选择）
-                NavigationLink {
-                    SettlementDatePickerPage(initialDate: settlement.date) { newDate in
-                        guard !Calendar.current.isDate(settlement.date, inSameDayAs: newDate) else { return }
-                        settlement.date = newDate
-                        scheduleSave()
-                    }
-                } label: {
+                NavigationLink(value: RecordsRoute.settlementDate(settlement.id)) {
                     HStack(alignment: .center, spacing: 8) {
                         Text("日期")
                             .font(.subheadline.weight(.medium))
@@ -1358,7 +1352,7 @@ struct SettlementDetailView: View {
 
 // MARK: - Secondary Page Date Picker
 
-private struct SettlementDatePickerPage: View {
+struct SettlementDatePickerPage: View {
     let onSelectDate: (Date) -> Void
 
     @Environment(\.dismiss) private var dismiss
