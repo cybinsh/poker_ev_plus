@@ -1,13 +1,6 @@
 import SwiftUI
 import Charts
 
-private struct OutsCurvePoint: Identifiable {
-    let outs: Int
-    let series: String
-    let probability: Double
-    var id: String { "\(series)-\(outs)" }
-}
-
 private struct PotCurvePoint: Identifiable {
     let multiplier: Double
     let requiredEquity: Double
@@ -34,16 +27,6 @@ struct QuickMathView: View {
 
     private var parsedBet: Double {
         max(Double(betAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 100, 1)
-    }
-
-    private var outsCurveData: [OutsCurvePoint] {
-        var points: [OutsCurvePoint] = []
-        for o in 1...18 {
-            let calc = PokerQuickMathEngine.calculateOuts(o)
-            points.append(OutsCurvePoint(outs: o, series: "翻牌→河牌", probability: calc.flopToRiver * 100))
-            points.append(OutsCurvePoint(outs: o, series: "转牌→河牌", probability: calc.turnToRiver * 100))
-        }
-        return points
     }
 
     private var potCurveData: [PotCurvePoint] {
@@ -150,11 +133,11 @@ struct QuickMathView: View {
                         .foregroundStyle(item.accent ? Color.accentColor : .secondary)
                 }
             }
-            .chartXScale(domain: 0...72)
+            .chartXScale(domain: 0...76)
             .chartXAxis(.hidden)
             .chartYAxis {
-                AxisMarks { value in
-                    AxisValueLabel {
+                AxisMarks(position: .leading) { value in
+                    AxisValueLabel(horizontalSpacing: 8) {
                         if let label = value.as(String.self) {
                             Text(label)
                                 .font(.caption.weight(.medium))
@@ -244,23 +227,6 @@ struct QuickMathView: View {
                     )
             }
 
-            // Dual Ring Gauges
-            HStack(spacing: 12) {
-                ringGaugeCard(
-                    title: "翻牌 → 河牌",
-                    probability: calc.flopToRiver,
-                    subline: "4x 估 \(formatPercent(calc.ruleOf4Estimate)) · \(String(format: "%.1f:1", calc.flopToRiverOddsAgainst))",
-                    color: Color.accentColor
-                )
-
-                ringGaugeCard(
-                    title: "转牌 → 河牌",
-                    probability: calc.turnToRiver,
-                    subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate)) · \(String(format: "%.1f:1", calc.turnToRiverOddsAgainst))",
-                    color: .orange
-                )
-            }
-
             Slider(
                 value: Binding(
                     get: { Double(selectedOuts) },
@@ -293,78 +259,23 @@ struct QuickMathView: View {
                     }
                 }
             }
-        }
-        .pokerCard(padding: 16)
 
-        // Outs Probability Curve Chart
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Outs 命中曲线")
-                    .font(.headline)
-                Spacer()
-                HStack(spacing: 10) {
-                    legendDot(title: "2张", color: Color.accentColor)
-                    legendDot(title: "1张", color: .orange)
-                }
-            }
-
-            Chart {
-                ForEach(outsCurveData) { point in
-                    LineMark(
-                        x: .value("Outs", point.outs),
-                        y: .value("概率", point.probability),
-                        series: .value("阶段", point.series)
-                    )
-                    .foregroundStyle(point.series == "翻牌→河牌" ? Color.accentColor : Color.orange)
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 2.2))
-                }
-
-                RuleMark(x: .value("当前", selectedOuts))
-                    .foregroundStyle(.secondary.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-
-                PointMark(
-                    x: .value("Outs", selectedOuts),
-                    y: .value("概率", calc.flopToRiver * 100)
+            // Dual Ring Gauges
+            HStack(spacing: 12) {
+                ringGaugeCard(
+                    title: "翻牌 → 河牌",
+                    probability: calc.flopToRiver,
+                    subline: "4x 估 \(formatPercent(calc.ruleOf4Estimate)) · \(String(format: "%.1f:1", calc.flopToRiverOddsAgainst))",
+                    color: Color.accentColor
                 )
-                .foregroundStyle(Color.accentColor)
-                .symbolSize(48)
 
-                PointMark(
-                    x: .value("Outs", selectedOuts),
-                    y: .value("概率", calc.turnToRiver * 100)
+                ringGaugeCard(
+                    title: "转牌 → 河牌",
+                    probability: calc.turnToRiver,
+                    subline: "2x 估 \(formatPercent(calc.ruleOf2Estimate)) · \(String(format: "%.1f:1", calc.turnToRiverOddsAgainst))",
+                    color: .orange
                 )
-                .foregroundStyle(Color.orange)
-                .symbolSize(42)
             }
-            .chartXScale(domain: 1...18)
-            .chartYScale(domain: 0...70)
-            .chartXAxis {
-                AxisMarks(values: [1, 4, 8, 9, 12, 15, 18]) { value in
-                    AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
-                    AxisValueLabel {
-                        if let v = value.as(Int.self) {
-                            Text("\(v)")
-                                .font(.caption2)
-                                .monospacedDigit()
-                        }
-                    }
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading, values: [0, 20, 40, 60]) { value in
-                    AxisGridLine().foregroundStyle(.secondary.opacity(0.14))
-                    AxisValueLabel {
-                        if let v = value.as(Int.self) {
-                            Text("\(v)%")
-                                .font(.caption2)
-                                .monospacedDigit()
-                        }
-                    }
-                }
-            }
-            .frame(height: 156)
         }
         .pokerCard(padding: 16)
 
