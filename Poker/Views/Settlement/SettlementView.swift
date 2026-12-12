@@ -240,7 +240,7 @@ struct SettlementListContentView: View {
                 }
                 .contentShape(Rectangle())
                 .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+                    LongPressGesture(minimumDuration: 0.32, maximumDistance: 8)
                         .onEnded { _ in
                             suppressTapUntil = Date().addingTimeInterval(0.6)
                             PokerTheme.hapticMediumImpact()
@@ -268,6 +268,16 @@ struct SettlementListContentView: View {
             }
         }
         .padding(.vertical, 4)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !isEditing {
+                Button {
+                    settlementToDelete = settlement
+                } label: {
+                    Label("删除", systemImage: "trash")
+                }
+                .tint(.red)
+            }
+        }
     }
 
     private func settlementRowHeader(

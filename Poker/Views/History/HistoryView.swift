@@ -252,7 +252,7 @@ struct HistoryView: View {
         }
         .foregroundStyle(.primary)
         .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+            LongPressGesture(minimumDuration: 0.32, maximumDistance: 8)
                 .onEnded { _ in
                     guard !isEditing else { return }
                     suppressTapUntil = Date().addingTimeInterval(0.6)
@@ -260,6 +260,16 @@ struct HistoryView: View {
                     sessionToDelete = session
                 }
         )
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !isEditing {
+                Button {
+                    sessionToDelete = session
+                } label: {
+                    Label("删除", systemImage: "trash")
+                }
+                .tint(.red)
+            }
+        }
         #if os(macOS)
         .contextMenu {
             if !isEditing {

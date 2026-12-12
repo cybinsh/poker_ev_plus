@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
 
 enum RecordsRoute: Hashable {
     case session(UUID)
@@ -32,6 +35,9 @@ struct RecordsHubView: View {
     @State private var selectedSessionIDs: Set<UUID> = []
     @State private var selectedSettlementIDs: Set<UUID> = []
     @State private var showBatchDeleteConfirm: Bool = false
+    #if os(iOS)
+    @State private var backgroundDragOffset: CGFloat = 0
+    #endif
 
     private var visibleSettlements: [GameSettlement] {
         guard let draftID = draftSettlementID else { return settlements }
@@ -150,35 +156,68 @@ struct RecordsHubView: View {
                 )
 
                 #if os(iOS)
-                TabView(selection: $segment) {
-                    HistoryView(
-                        sessions: sessions,
-                        onAddTap: onAddSessionTap,
-                        onEditSession: onEditSession,
-                        onSelectSession: { session in
-                            navigationPath.append(.session(session.id))
-                        },
-                        sortOption: $historySortOption,
-                        embeddedInHub: true,
-                        isEditing: isEditing,
-                        selectedSessionIDs: $selectedSessionIDs
-                    )
-                    .tag(RecordsSegment.personal)
+                GeometryReader { proxy in
+                    let pageWidth = max(proxy.size.width, 1)
+                    let baseOffset: CGFloat = segment == .personal ? 0 : -pageWidth
 
-                    SettlementListContentView(
-                        settlements: visibleSettlements,
-                        onSelectSettlement: { settlement in
-                            navigationPath.append(.settlement(settlement.id))
-                        },
-                        onRequestNewSettlement: onRequestNewSettlement,
-                        onDuplicateSettlement: duplicateSettlement,
-                        onDeleteSettlement: deleteSettlement,
-                        isEditing: isEditing,
-                        selectedSettlementIDs: $selectedSettlementIDs
+                    HStack(spacing: 0) {
+                        HistoryView(
+                            sessions: sessions,
+                            onAddTap: onAddSessionTap,
+                            onEditSession: onEditSession,
+                            onSelectSession: { session in
+                                navigationPath.append(.session(session.id))
+                            },
+                            sortOption: $historySortOption,
+                            embeddedInHub: true,
+                            isEditing: isEditing,
+                            selectedSessionIDs: $selectedSessionIDs
+                        )
+                        .frame(width: pageWidth, height: proxy.size.height)
+                        .allowsHitTesting(segment == .personal)
+                        .accessibilityHidden(segment != .personal)
+
+                        SettlementListContentView(
+                            settlements: visibleSettlements,
+                            onSelectSettlement: { settlement in
+                                navigationPath.append(.settlement(settlement.id))
+                            },
+                            onRequestNewSettlement: onRequestNewSettlement,
+                            onDuplicateSettlement: duplicateSettlement,
+                            onDeleteSettlement: deleteSettlement,
+                            isEditing: isEditing,
+                            selectedSettlementIDs: $selectedSettlementIDs
+                        )
+                        .frame(width: pageWidth, height: proxy.size.height)
+                        .allowsHitTesting(segment == .settlement)
+                        .accessibilityHidden(segment != .settlement)
+                    }
+                    .offset(x: baseOffset + backgroundDragOffset)
+                    .frame(width: pageWidth, height: proxy.size.height, alignment: .leading)
+                    .animation(.snappy(duration: 0.26), value: segment)
+                    .background(
+                        BackgroundSegmentSwipeInstaller(
+                            canSwipeLeft: segment == .personal,
+                            canSwipeRight: segment == .settlement,
+                            isEnabled: navigationPath.isEmpty,
+                            onDragChanged: { delta in
+                                backgroundDragOffset = delta
+                            },
+                            onDragEnded: { translationX, velocityX in
+                                let threshold = min(pageWidth * 0.22, 84)
+                                withAnimation(.snappy(duration: 0.26)) {
+                                    if segment == .personal && (translationX < -threshold || velocityX < -380) {
+                                        segment = .settlement
+                                    } else if segment == .settlement && (translationX > threshold || velocityX > 380) {
+                                        segment = .personal
+                                    }
+                                    backgroundDragOffset = 0
+                                }
+                            }
+                        )
                     )
-                    .tag(RecordsSegment.settlement)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
+                .clipped()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #else
                 ZStack {
@@ -516,3 +555,161 @@ struct RecordsHubView: View {
         )
     }
 }
+
+#if os(iOS)
+/// Installs a horizontal pan gesture recognizer that ONLY triggers when the touch
+/// starts on the background (outside any `UICollectionViewCell` / `UITableViewCell`),
+/// leaving swipes that start on list cells 100% free for native `.swipeActions`.
+private struct BackgroundSegmentSwipeInstaller: UIViewRepresentable {
+    let canSwipeLeft: Bool
+    let canSwipeRight: Bool
+    let isEnabled: Bool
+    let onDragChanged: (CGFloat) -> Void
+    let onDragEnded: (CGFloat, CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIView(context: Context) -> AnchorView {
+        let view = AnchorView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.onWindowAttached = { [weak coordinator = context.coordinator] anchor in
+            coordinator?.attachIfNeeded(to: anchor)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: AnchorView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.attachIfNeeded(to: uiView)
+    }
+
+    static func dismantleUIView(_ uiView: AnchorView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class AnchorView: UIView {
+        var onWindowAttached: ((AnchorView) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil {
+                onWindowAttached?(self)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: BackgroundSegmentSwipeInstaller
+        private weak var anchorView: UIView?
+        private weak var hostView: UIView?
+        private var panGesture: UIPanGestureRecognizer?
+
+        init(parent: BackgroundSegmentSwipeInstaller) {
+            self.parent = parent
+        }
+
+        func attachIfNeeded(to anchor: UIView) {
+            anchorView = anchor
+            guard let targetHost = Self.enclosingControllerView(for: anchor) else { return }
+            if hostView === targetHost, panGesture != nil { return }
+            detach()
+
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+            pan.delegate = self
+            pan.cancelsTouchesInView = false
+            targetHost.addGestureRecognizer(pan)
+            hostView = targetHost
+            panGesture = pan
+        }
+
+        private static func enclosingControllerView(for view: UIView) -> UIView? {
+            var responder: UIResponder? = view.next
+            while let current = responder {
+                if let vc = current as? UIViewController {
+                    return vc.view
+                }
+                responder = current.next
+            }
+            return view.superview
+        }
+
+        func detach() {
+            if let pan = panGesture, let host = hostView {
+                host.removeGestureRecognizer(pan)
+            }
+            panGesture = nil
+            hostView = nil
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard parent.isEnabled,
+                  let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let host = hostView,
+                  let anchor = anchorView else {
+                return false
+            }
+
+            let pointInAnchor = pan.location(in: anchor)
+            guard anchor.bounds.contains(pointInAnchor) else { return false }
+
+            let velocity = pan.velocity(in: host)
+            guard abs(velocity.x) > abs(velocity.y) * 1.25 else { return false }
+
+            if velocity.x < 0 && !parent.canSwipeLeft { return false }
+            if velocity.x > 0 && !parent.canSwipeRight { return false }
+
+            let pointInHost = pan.location(in: host)
+            if let hitView = host.hitTest(pointInHost, with: nil),
+               Self.isInsideListCell(hitView) {
+                return false
+            }
+
+            return true
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer.view is UIScrollView
+        }
+
+        @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+            guard let host = hostView else { return }
+            let translationX = pan.translation(in: host).x
+            let velocityX = pan.velocity(in: host).x
+
+            switch pan.state {
+            case .began, .changed:
+                let clamped: CGFloat
+                if !parent.canSwipeLeft && translationX < 0 {
+                    clamped = 0
+                } else if !parent.canSwipeRight && translationX > 0 {
+                    clamped = 0
+                } else {
+                    clamped = translationX
+                }
+                parent.onDragChanged(clamped)
+            case .ended, .cancelled, .failed:
+                parent.onDragEnded(translationX, velocityX)
+            default:
+                break
+            }
+        }
+
+        private static func isInsideListCell(_ view: UIView) -> Bool {
+            var current: UIView? = view
+            while let node = current {
+                if node is UICollectionViewCell || node is UITableViewCell {
+                    return true
+                }
+                current = node.superview
+            }
+            return false
+        }
+    }
+}
+#endif
