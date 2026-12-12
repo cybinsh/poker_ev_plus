@@ -32,6 +32,13 @@ struct HomeView: View {
             subtitle: "回合 / 行动计时",
             systemImage: "timer",
             tint: .red
+        ),
+        HomeToolItem(
+            id: "quick_math",
+            title: "德州速算",
+            subtitle: "成牌 / 买花 / 胜率速查",
+            systemImage: "percent",
+            tint: .teal
         )
     ]
 
@@ -210,6 +217,8 @@ struct HomeView: View {
                             CallFoldView()
                         } else if item.id == "timer" {
                             CountdownTimerView()
+                        } else if item.id == "quick_math" {
+                            QuickMathView()
                         } else {
                             FeaturePlaceholderView(
                                 title: item.title,

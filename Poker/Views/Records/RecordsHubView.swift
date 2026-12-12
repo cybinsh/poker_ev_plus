@@ -47,7 +47,7 @@ struct RecordsHubView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             VStack(spacing: 0) {
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     Picker("战绩分类", selection: $segment) {
                         ForEach(RecordsSegment.allCases) { item in
                             Text(item.rawValue).tag(item)
@@ -84,7 +84,7 @@ struct RecordsHubView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
-                .padding(.bottom, 6)
+                .padding(.bottom, 4)
                 .background(PokerTheme.groupedBackground)
 
                 Group {

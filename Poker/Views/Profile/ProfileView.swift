@@ -251,7 +251,7 @@ struct ProfileView: View {
                 Spacer(minLength: 8)
                 Picker("积分配色", selection: prefs.profitColorScheme) {
                     ForEach(ProfitColorScheme.allCases) { scheme in
-                        Text(scheme.title).tag(scheme)
+                        Text(scheme.shortTitle).tag(scheme)
                     }
                 }
                 .labelsHidden()

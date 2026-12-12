@@ -109,7 +109,7 @@ struct HistoryView: View {
                         action: onAddTap
                     )
                     .padding(.horizontal, 16)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
                     .padding(.bottom, 20)
                 }
                 .background(PokerTheme.groupedBackground)
@@ -180,7 +180,7 @@ struct HistoryView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         .listSectionSpacing(12)
-        .contentMargins(.top, embeddedInHub ? 4 : 10, for: .scrollContent)
+        .contentMargins(.top, embeddedInHub ? 0 : 10, for: .scrollContent)
         #else
         .listStyle(.inset)
         #endif

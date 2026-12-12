@@ -51,7 +51,7 @@ struct SettlementListContentView: View {
                 }
             )
             .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 20)
         }
         .background(PokerTheme.groupedBackground)
@@ -76,7 +76,7 @@ struct SettlementListContentView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         .listSectionSpacing(12)
-        .contentMargins(.top, 4, for: .scrollContent)
+        .contentMargins(.top, 0, for: .scrollContent)
         #else
         .listStyle(.inset)
         #endif
