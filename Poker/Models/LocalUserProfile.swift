@@ -11,7 +11,6 @@ struct LocalUserProfile: Codable, Equatable, Sendable {
         "♠️", "♥️", "♣️", "♦️", "🃏", "🦈",
         "🦁", "🐺", "🦊", "🎯", "🏆", "😎"
     ]
-    static let presetBlinds: [String] = ["1/2", "2/4", "2/5", "5/10", "10/20"]
 
     init(
         nickname: String = "",
@@ -25,16 +24,21 @@ struct LocalUserProfile: Codable, Equatable, Sendable {
         self.favoriteBlinds = favoriteBlinds
     }
 
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.nickname = try container.decodeIfPresent(String.self, forKey: .nickname) ?? ""
+        let decodedAvatar = try container.decodeIfPresent(String.self, forKey: .avatar) ?? Self.defaultAvatar
+        self.avatar = decodedAvatar.isEmpty ? Self.defaultAvatar : decodedAvatar
+        self.bio = try container.decodeIfPresent(String.self, forKey: .bio) ?? ""
+        self.favoriteBlinds = try container.decodeIfPresent(String.self, forKey: .favoriteBlinds) ?? ""
+    }
+
     var trimmedNickname: String {
         nickname.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var trimmedBio: String {
         bio.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    var trimmedFavoriteBlinds: String {
-        favoriteBlinds.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Display name shown on the Profile card.
@@ -48,6 +52,6 @@ struct LocalUserProfile: Codable, Equatable, Sendable {
     }
 
     var isConfigured: Bool {
-        !trimmedNickname.isEmpty || !trimmedBio.isEmpty || avatar != Self.defaultAvatar || !trimmedFavoriteBlinds.isEmpty
+        !trimmedNickname.isEmpty || !trimmedBio.isEmpty || avatar != Self.defaultAvatar
     }
 }

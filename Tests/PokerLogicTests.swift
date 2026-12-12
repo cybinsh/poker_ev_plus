@@ -85,10 +85,6 @@ func makeFixtureSessions() -> [SessionRecord] {
 func runAnalyticsTests() {
     let records = makeFixtureSessions()
 
-    assertEqual(SessionRecord.parseBigBlind(from: "2/4"), 4.0, "Parse 2/4 BB")
-    assertEqual(SessionRecord.parseBigBlind(from: "1/2/5"), 5.0, "Parse 1/2/5 BB")
-    assertEqual(SessionRecord.parseBigBlind(from: "自由局"), nil, "Invalid blinds returns nil")
-
     let sorted = records.reversed().sorted(by: SessionRecord.chronologicalComparator)
     assertEqual(sorted[2].location, "地点A", "Stable same-day chronological sort #1")
     assertEqual(sorted[3].location, "地点C", "Stable same-day chronological sort #2")
@@ -122,9 +118,6 @@ func runAnalyticsTests() {
 
     let locations = PokerAnalyticsEngine.locationSummaries(for: records)
     assertEqual(locations.first?.location, "地点C", "Most profitable location")
-
-    let blinds = PokerAnalyticsEngine.blindsSummaries(for: records)
-    assertEqual(blinds.count, 2, "Two blind levels")
 
     let emptyMetrics = PokerAnalyticsEngine.overviewMetrics(for: [])
     assertEqual(emptyMetrics, .empty, "Empty metrics safe")

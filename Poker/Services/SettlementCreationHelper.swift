@@ -34,10 +34,6 @@ enum SettlementCreationHelper {
         return result
     }
 
-    static func suggestedBlinds(from sessions: [PokerSession]) -> [String] {
-        PokerAnalyticsEngine.suggestedBlinds(from: sessions.map(\.record))
-    }
-
     static func lastGamePlayerCandidates(from settlements: [GameSettlement]) -> [SelectablePlayerCandidate] {
         guard let latest = settlements.first else { return [] }
         var seen: Set<String> = []
@@ -99,7 +95,7 @@ enum SettlementCreationHelper {
     static func createSettlement(
         date: Date,
         location: String,
-        blinds: String,
+        blinds: String = "",
         defaultBuyIn: Double,
         durationHours: Double,
         initialPlayers: [SelectablePlayerCandidate],
@@ -149,20 +145,13 @@ enum SettlementCreationHelper {
         context: ModelContext,
         isDecoyMode: Bool
     ) -> GameSettlement {
-        let preferredBlinds: String
-        if !isDecoyMode && !preferences.userProfile.trimmedFavoriteBlinds.isEmpty {
-            preferredBlinds = preferences.userProfile.trimmedFavoriteBlinds
-        } else {
-            preferredBlinds = preferences.defaultBlinds
-        }
-
         let meName = isDecoyMode ? "我" : preferences.userProfile.settlementDisplayName
         let initialPlayers = [SelectablePlayerCandidate(name: meName, isMe: true)]
 
         return createSettlement(
             date: Date(),
             location: "",
-            blinds: preferredBlinds,
+            blinds: "",
             defaultBuyIn: 200,
             durationHours: preferences.defaultDurationHours,
             initialPlayers: initialPlayers,

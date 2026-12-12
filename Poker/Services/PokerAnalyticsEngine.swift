@@ -202,38 +202,6 @@ enum PokerAnalyticsEngine {
         }
     }
 
-    static func blindsSummaries(for sessions: [SessionRecord]) -> [BlindsSummary] {
-        let grouped = Dictionary(grouping: sessions) { session -> String in
-            let trimmed = session.blinds.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? "未填写" : trimmed
-        }
-        return grouped.map { blinds, items in
-            let count = items.count
-            let wins = items.filter { $0.netProfit > 0.0001 }.count
-            let hours = items.reduce(0) { $0 + $1.durationHours }
-            let profit = items.reduce(0) { $0 + $1.netProfit }
-            let hourly = hours > 0 ? profit / hours : 0
-            let bb = SessionRecord.parseBigBlind(from: blinds)
-            let bbPerHour: Double? = {
-                guard let bb, bb > 0, hours > 0 else { return nil }
-                return hourly / bb
-            }()
-            return BlindsSummary(
-                blinds: blinds,
-                sessionCount: count,
-                winningSessions: wins,
-                winRate: count > 0 ? Double(wins) / Double(count) : 0,
-                totalHours: hours,
-                totalProfit: profit,
-                hourlyRate: hourly,
-                bbPerHour: bbPerHour
-            )
-        }.sorted {
-            if $0.sessionCount != $1.sessionCount { return $0.sessionCount > $1.sessionCount }
-            return $0.totalProfit > $1.totalProfit
-        }
-    }
-
     static func suggestedLocations(from sessions: [SessionRecord]) -> [String] {
         var counts: [String: Int] = [:]
         for session in sessions {
@@ -250,24 +218,5 @@ enum PokerAnalyticsEngine {
             if $0.value != $1.value { return $0.value > $1.value }
             return $0.key < $1.key
         }.map(\.key)
-    }
-
-    static func suggestedBlinds(from sessions: [SessionRecord]) -> [String] {
-        var counts: [String: Int] = [:]
-        for session in sessions {
-            let trimmed = session.blinds.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                counts[trimmed, default: 0] += 1
-            }
-        }
-        let presets = ["2/4", "1/2", "2/5", "5/10"]
-        var ordered = counts.sorted {
-            if $0.value != $1.value { return $0.value > $1.value }
-            return $0.key < $1.key
-        }.map(\.key)
-        for preset in presets where !ordered.contains(preset) {
-            ordered.append(preset)
-        }
-        return ordered
     }
 }

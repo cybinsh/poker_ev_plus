@@ -14,20 +14,6 @@ enum SessionOutcome: String, CaseIterable, Sendable, Hashable {
     }
 }
 
-enum EntryMode: String, CaseIterable, Identifiable, Sendable {
-    case directNet
-    case buyInCashOut
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .directNet: return "直接填净分"
-        case .buyInCashOut: return "初始 / 结算分"
-        }
-    }
-}
-
 enum ProfitColorScheme: String, CaseIterable, Identifiable, Sendable {
     case redUpGreenDown
     case greenUpRedDown
@@ -108,7 +94,7 @@ struct SessionRecord: Identifiable, Hashable, Sendable {
         id: UUID = UUID(),
         date: Date,
         createdAt: Date = Date(),
-        blinds: String,
+        blinds: String = "",
         durationHours: Double,
         netProfit: Double,
         buyIn: Double? = nil,
@@ -146,30 +132,9 @@ struct SessionRecord: Identifiable, Hashable, Sendable {
         return String(format: "%04d-%02d", year, month)
     }
 
-    var bigBlind: Double? {
-        Self.parseBigBlind(from: blinds)
-    }
-
-    var bbPerHour: Double? {
-        guard let bb = bigBlind, bb > 0, durationHours > 0 else { return nil }
-        return hourlyRate / bb
-    }
-
     var roi: Double? {
         guard let buyIn, buyIn > 0 else { return nil }
         return netProfit / buyIn
-    }
-
-    static func parseBigBlind(from blinds: String) -> Double? {
-        let trimmed = blinds.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let parts = trimmed.split(separator: "/").map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard parts.count >= 2, let last = parts.last, let value = Double(last), value > 0 else {
-            return nil
-        }
-        return value
     }
 
     nonisolated static func chronologicalComparator(_ lhs: SessionRecord, _ rhs: SessionRecord) -> Bool {
@@ -257,16 +222,4 @@ struct LocationSummary: Identifiable, Equatable, Sendable {
     let totalHours: Double
     let totalProfit: Double
     let hourlyRate: Double
-}
-
-struct BlindsSummary: Identifiable, Equatable, Sendable {
-    var id: String { blinds }
-    let blinds: String
-    let sessionCount: Int
-    let winningSessions: Int
-    let winRate: Double
-    let totalHours: Double
-    let totalProfit: Double
-    let hourlyRate: Double
-    let bbPerHour: Double?
 }

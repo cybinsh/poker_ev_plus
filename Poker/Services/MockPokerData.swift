@@ -30,11 +30,8 @@ enum MockPokerData {
         let sessionWeek1 = PokerSession(
             date: twoWeeksAgo,
             createdAt: twoWeeksAgo.addingTimeInterval(20 * 3600),
-            blinds: "2/4",
             durationHours: 3.5,
             netProfit: 660,
-            buyIn: 400,
-            cashOut: 1060,
             location: "望京老地方",
             notes: "翻后控制底池节奏不错，顶两对打满价值"
         )
@@ -42,11 +39,8 @@ enum MockPokerData {
         let sessionWeek2 = PokerSession(
             date: oneWeekAgo,
             createdAt: oneWeekAgo.addingTimeInterval(20.5 * 3600),
-            blinds: "2/4",
             durationHours: 3.0,
             netProfit: -420,
-            buyIn: 800,
-            cashOut: 380,
             location: "三里屯好友局",
             notes: "两次顶对撞暗三，河牌应该更果断弃牌"
         )
@@ -54,11 +48,8 @@ enum MockPokerData {
         let sessionWeek3 = PokerSession(
             date: today,
             createdAt: latestGameStart,
-            blinds: "2/4",
             durationHours: 4.0,
             netProfit: 520,
-            buyIn: 400,
-            cashOut: 920,
             location: "望京老地方",
             notes: "全员结算同步（6人局）"
         )
@@ -73,7 +64,6 @@ enum MockPokerData {
             date: today,
             createdAt: latestGameStart,
             location: "望京老地方",
-            blinds: "2/4",
             defaultBuyIn: 200,
             durationHours: 4.0,
             endedAt: latestGameEnd,

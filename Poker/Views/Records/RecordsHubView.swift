@@ -65,10 +65,6 @@ struct RecordsHubView: View {
         SettlementCreationHelper.suggestedLocations(from: settlements)
     }
 
-    private var suggestedBlinds: [String] {
-        SettlementCreationHelper.suggestedBlinds(from: sessions)
-    }
-
     private var lastGamePlayerCandidates: [SelectablePlayerCandidate] {
         SettlementCreationHelper.lastGamePlayerCandidates(from: settlements)
     }
@@ -283,7 +279,6 @@ struct RecordsHubView: View {
                                 from: settlements,
                                 excluding: target.id
                             ),
-                            suggestedBlinds: suggestedBlinds,
                             lastGamePlayerCandidates: lastGamePlayerCandidates,
                             otherHistoricalPlayerCandidates: otherHistoricalPlayerCandidates,
                             onSaveAndPersist: { settlement in
@@ -513,7 +508,6 @@ struct RecordsHubView: View {
         let created = SettlementCreationHelper.createSettlement(
             date: Date(),
             location: source.location,
-            blinds: source.blinds,
             defaultBuyIn: perHand,
             durationHours: source.durationHours,
             initialPlayers: candidates,

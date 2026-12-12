@@ -11,7 +11,6 @@ struct LocalProfileEditorView: View {
     @State private var nickname: String = ""
     @State private var avatar: String = LocalUserProfile.defaultAvatar
     @State private var bio: String = ""
-    @State private var favoriteBlinds: String = ""
     @State private var didInitialize: Bool = false
 
     private let avatarColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
@@ -20,8 +19,7 @@ struct LocalProfileEditorView: View {
         LocalUserProfile(
             nickname: nickname,
             avatar: avatar,
-            bio: bio,
-            favoriteBlinds: favoriteBlinds
+            bio: bio
         )
     }
 
@@ -39,24 +37,9 @@ struct LocalProfileEditorView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(previewProfile.displayName)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-
-                            if !previewProfile.trimmedFavoriteBlinds.isEmpty {
-                                Text(previewProfile.trimmedFavoriteBlinds)
-                                    .font(.caption2.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                    )
-                            }
-                        }
+                        Text(previewProfile.displayName)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
 
                         if !previewProfile.trimmedBio.isEmpty {
                             Text(previewProfile.trimmedBio)
@@ -114,41 +97,6 @@ struct LocalProfileEditorView: View {
                     TextField("选填，如：稳扎稳打", text: $bio)
                         .multilineTextAlignment(.trailing)
                 }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("常用档位")
-                        Spacer()
-                        TextField("选填，如 2/4", text: $favoriteBlinds)
-                            .monospacedDigit()
-                            .multilineTextAlignment(.trailing)
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(LocalUserProfile.presetBlinds, id: \.self) { blind in
-                                let selected = favoriteBlinds == blind
-                                Button {
-                                    PokerTheme.hapticSelection()
-                                    favoriteBlinds = selected ? "" : blind
-                                } label: {
-                                    Text(blind)
-                                        .font(.caption.weight(selected ? .semibold : .regular))
-                                        .monospacedDigit()
-                                        .foregroundStyle(selected ? .white : .primary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(
-                                            Capsule(style: .continuous)
-                                                .fill(selected ? Color.accentColor : PokerTheme.tertiaryBackground)
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
             } header: {
                 Text("档案信息")
             } footer: {
@@ -178,7 +126,6 @@ struct LocalProfileEditorView: View {
             nickname = source.nickname
             avatar = source.avatar
             bio = source.bio
-            favoriteBlinds = source.favoriteBlinds
         }
     }
 }

@@ -21,40 +21,15 @@ struct SessionRowView: View {
                 .frame(width: 3.5, height: 38)
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(record.location.isEmpty ? "其他" : record.location)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                Text(record.location.isEmpty ? "其他" : record.location)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-                    if !record.blinds.isEmpty {
-                        Text(record.blinds)
-                            .font(.caption2.weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(PokerTheme.tertiaryBackground)
-                            )
-                    }
-                }
-
-                HStack(spacing: 6) {
-                    Text("\(PokerFormatters.shortDate(record.date)) · \(PokerFormatters.hours(record.durationHours))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-
-                    if let buyIn = record.buyIn, let cashOut = record.cashOut {
-                        Text("买\(PokerFormatters.plainCurrency(buyIn))→结\(PokerFormatters.plainCurrency(cashOut))")
-                            .font(.caption2)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
+                Text("\(PokerFormatters.fullDate(record.date)) · \(PokerFormatters.hours(record.durationHours))")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
 
                 if !record.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(record.notes)

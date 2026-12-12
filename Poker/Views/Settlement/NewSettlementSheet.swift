@@ -9,13 +9,11 @@ struct SelectablePlayerCandidate: Identifiable, Hashable {
 struct NewSettlementSheet: View {
     let existingSettlement: GameSettlement?
     let suggestedLocations: [String]
-    let suggestedBlinds: [String]
     let lastGamePlayers: [SelectablePlayerCandidate]
     let otherHistoricalPlayers: [SelectablePlayerCandidate]
     let onSave: (
         _ date: Date,
         _ location: String,
-        _ blinds: String,
         _ defaultBuyIn: Double,
         _ durationHours: Double,
         _ initialPlayers: [SelectablePlayerCandidate]
@@ -31,7 +29,6 @@ struct NewSettlementSheet: View {
 
     @State private var date: Date = Date()
     @State private var location: String = ""
-    @State private var blinds: String = "2/4"
     @State private var defaultBuyInText: String = "200"
     @State private var durationText: String = "4"
     @State private var selectedPlayerNames: Set<String> = []
@@ -58,7 +55,21 @@ struct NewSettlementSheet: View {
         NavigationStack {
             Form {
                 Section("对局信息") {
-                    DatePicker("日期", selection: $date, displayedComponents: .date)
+                    NavigationLink {
+                        SettlementDatePickerPage(initialDate: date) { newDate in
+                            date = newDate
+                        }
+                    } label: {
+                        HStack {
+                            Text("日期")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(PokerFormatters.fullDate(date))
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                    }
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
@@ -75,27 +86,6 @@ struct NewSettlementSheet: View {
                                         chip(title: loc, selected: location == loc) {
                                             location = (location == loc) ? "" : loc
                                         }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("对局档位")
-                            Spacer()
-                            TextField("2/4", text: $blinds)
-                                .monospacedDigit()
-                                .multilineTextAlignment(.trailing)
-                        }
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(suggestedBlinds, id: \.self) { item in
-                                    chip(title: item, selected: blinds == item) {
-                                        blinds = item
                                     }
                                 }
                             }
@@ -166,8 +156,6 @@ struct NewSettlementSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existingSettlement == nil ? "开局" : "保存") {
                         let finalLoc = location.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let bl = blinds.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let finalBlinds = bl.isEmpty ? preferences.defaultBlinds : bl
 
                         let initialPlayers: [SelectablePlayerCandidate]
                         if existingSettlement != nil {
@@ -180,7 +168,7 @@ struct NewSettlementSheet: View {
                             initialPlayers = []
                         }
 
-                        onSave(date, finalLoc, finalBlinds, parsedDefaultBuyIn, parsedDuration, initialPlayers)
+                        onSave(date, finalLoc, parsedDefaultBuyIn, parsedDuration, initialPlayers)
                         PokerTheme.hapticImpact()
                         dismiss()
                     }
@@ -193,7 +181,6 @@ struct NewSettlementSheet: View {
                 if let existing = existingSettlement {
                     date = existing.date
                     location = existing.location
-                    blinds = existing.blinds
                     defaultBuyInText = "\(Int(existing.defaultBuyIn.rounded()))"
                     durationText = abs(existing.durationHours.rounded() - existing.durationHours) < 0.01
                         ? "\(Int(existing.durationHours.rounded()))"
@@ -201,7 +188,6 @@ struct NewSettlementSheet: View {
                 } else {
                     date = Date()
                     location = ""
-                    blinds = preferences.defaultBlinds
                     durationText = abs(preferences.defaultDurationHours.rounded() - preferences.defaultDurationHours) < 0.01
                         ? "\(Int(preferences.defaultDurationHours.rounded()))"
                         : String(format: "%.1f", preferences.defaultDurationHours)

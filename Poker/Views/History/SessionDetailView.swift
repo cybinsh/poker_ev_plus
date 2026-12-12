@@ -121,51 +121,9 @@ struct SessionDetailView: View {
                 .monospacedDigit()
                 .foregroundStyle(profitColor)
 
-            HStack(spacing: 10) {
-                Label(record.location.isEmpty ? "其他" : record.location, systemImage: "mappin.and.ellipse")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-
-                if !record.blinds.isEmpty {
-                    Text("·")
-                        .foregroundStyle(.secondary)
-                    Text("档位 \(record.blinds)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let buyIn = record.buyIn, let cashOut = record.cashOut {
-                Divider()
-                    .padding(.top, 2)
-
-                HStack(spacing: 0) {
-                    VStack(spacing: 4) {
-                        Text("初始分")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(PokerFormatters.plainCurrency(buyIn))
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-
-                    Divider()
-                        .frame(height: 30)
-
-                    VStack(spacing: 4) {
-                        Text("结算分")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(PokerFormatters.plainCurrency(cashOut))
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
+            Label(record.location.isEmpty ? "其他" : record.location, systemImage: "mappin.and.ellipse")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pokerCard(padding: 18)
@@ -180,19 +138,8 @@ struct SessionDetailView: View {
             )
 
             MetricCardView(
-                title: "档位 / 小时",
-                value: PokerFormatters.signedBBPerHour(record.bbPerHour),
-                valueColor: record.bbPerHour != nil ? profitColor : .secondary
-            )
-
-            MetricCardView(
                 title: "对局时长",
                 value: PokerFormatters.hours(record.durationHours)
-            )
-
-            MetricCardView(
-                title: "对局档位",
-                value: record.blinds.isEmpty ? "—" : record.blinds
             )
         }
     }

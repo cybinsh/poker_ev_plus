@@ -18,7 +18,7 @@ final class PokerSession {
         id: UUID = UUID(),
         date: Date,
         createdAt: Date = Date(),
-        blinds: String,
+        blinds: String = "",
         durationHours: Double,
         netProfit: Double,
         buyIn: Double? = nil,

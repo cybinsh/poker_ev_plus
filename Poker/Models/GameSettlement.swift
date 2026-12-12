@@ -22,7 +22,7 @@ final class GameSettlement {
         date: Date = Date(),
         createdAt: Date = Date(),
         location: String = "",
-        blinds: String = "2/4",
+        blinds: String = "",
         defaultBuyIn: Double = 200,
         durationHours: Double = 4,
         endedAt: Date? = nil,

@@ -76,13 +76,6 @@ enum PokerFormatters {
         return String(format: "%.1fh", value)
     }
 
-    static func signedBBPerHour(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        if abs(value) < 0.0001 { return "0.0 档/h" }
-        let sign = value > 0 ? "+" : "-"
-        return String(format: "%@%.1f 档/h", sign, abs(value))
-    }
-
     static func ratio(_ value: Double?) -> String {
         guard let value else { return "—" }
         return String(format: "%.2f", value)
@@ -90,10 +83,15 @@ enum PokerFormatters {
 
     static func shortDate(_ date: Date) -> String {
         let components = Calendar.current.dateComponents([.month, .day], from: date)
-        return String(format: "%02d-%02d", components.month ?? 1, components.day ?? 1)
+        return String(format: "%02d/%02d", components.month ?? 1, components.day ?? 1)
     }
 
     static func fullDate(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d/%02d/%02d", components.year ?? 2026, components.month ?? 1, components.day ?? 1)
+    }
+
+    static func fileDateStamp(_ date: Date) -> String {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", components.year ?? 2026, components.month ?? 1, components.day ?? 1)
     }

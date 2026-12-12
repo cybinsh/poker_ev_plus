@@ -34,7 +34,6 @@ struct SettlementDetailView: View {
     let sessions: [PokerSession]
     let suggestedLocations: [String]
     var locationLastPerHand: [String: Double] = [:]
-    let suggestedBlinds: [String]
     let lastGamePlayerCandidates: [SelectablePlayerCandidate]
     let otherHistoricalPlayerCandidates: [SelectablePlayerCandidate]
     let onSaveAndPersist: (GameSettlement) -> Void
@@ -950,7 +949,6 @@ struct SettlementDetailView: View {
         SettlementEngine.formatShareText(
             date: settlement.date,
             location: settlement.location,
-            blinds: settlement.blinds,
             players: records,
             summary: summary,
             transfers: transfers
@@ -964,7 +962,6 @@ struct SettlementDetailView: View {
     ) {
         let cardView = SettlementShareCardView(
             title: settlement.displayTitle,
-            blinds: settlement.blinds,
             perHandBuyIn: effectivePerHand,
             endedDurationHours: settlement.endedAt != nil ? settlement.durationHours : nil,
             players: records,
@@ -1265,10 +1262,10 @@ struct SettlementDetailView: View {
            let existing = sessions.first(where: { $0.id == syncedID }) {
             existing.date = settlement.date
             existing.location = syncedLocation
-            existing.blinds = settlement.blinds
+            existing.blinds = ""
             existing.durationHours = settlement.durationHours
-            existing.buyIn = record.buyIn
-            existing.cashOut = record.cashOut + record.adjustment
+            existing.buyIn = nil
+            existing.cashOut = nil
             existing.netProfit = record.finalNet
             existing.notes = note
             syncFeedback = "已更新个人战绩记录 ✓"
@@ -1276,11 +1273,11 @@ struct SettlementDetailView: View {
             let newSession = PokerSession(
                 date: settlement.date,
                 createdAt: Date(),
-                blinds: settlement.blinds,
+                blinds: "",
                 durationHours: settlement.durationHours,
                 netProfit: record.finalNet,
-                buyIn: record.buyIn,
-                cashOut: record.cashOut + record.adjustment,
+                buyIn: nil,
+                cashOut: nil,
                 location: syncedLocation,
                 notes: note
             )
@@ -1934,7 +1931,6 @@ private struct InlineSettlementPlayerRow: View {
 
 private struct SettlementShareCardView: View {
     let title: String
-    let blinds: String
     let perHandBuyIn: Double
     let endedDurationHours: Double?
     let players: [SettlementPlayerRecord]
@@ -2001,9 +1997,6 @@ private struct SettlementShareCardView: View {
                     .foregroundStyle(.primary)
 
                 HStack(spacing: 8) {
-                    if !blinds.isEmpty {
-                        metaPill("档位 \(blinds)")
-                    }
                     metaPill("每手 \(PokerFormatters.plainCurrency(perHandBuyIn))")
                     metaPill("\(summary.playerCount) 人局")
                     if let endedDurationHours {

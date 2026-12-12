@@ -44,10 +44,6 @@ struct ContentView: View {
         PokerAnalyticsEngine.suggestedLocations(from: records)
     }
 
-    private var suggestedBlinds: [String] {
-        PokerAnalyticsEngine.suggestedBlinds(from: records)
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
@@ -158,15 +154,13 @@ struct ContentView: View {
         .sheet(isPresented: $showAddSession) {
             SessionEditorView(
                 existingSession: nil,
-                suggestedLocations: suggestedSessionLocations,
-                suggestedBlinds: suggestedBlinds
+                suggestedLocations: suggestedSessionLocations
             )
         }
         .sheet(item: $editingSession) { session in
             SessionEditorView(
                 existingSession: session,
-                suggestedLocations: suggestedSessionLocations,
-                suggestedBlinds: suggestedBlinds
+                suggestedLocations: suggestedSessionLocations
             )
         }
     }

@@ -63,7 +63,7 @@ enum AppBackupService {
         settlements: [GameSettlement]
     ) throws -> URL {
         let archive = buildArchive(profile: profile, sessions: sessions, settlements: settlements)
-        let stamp = PokerFormatters.fullDate(Date())
+        let stamp = PokerFormatters.fileDateStamp(Date())
         return try AppBackupCodec.writeTemporaryBackup(archive, dateStamp: stamp)
     }
 

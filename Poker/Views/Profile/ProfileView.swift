@@ -134,24 +134,9 @@ struct ProfileView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-
-                            if !activeProfile.trimmedFavoriteBlinds.isEmpty {
-                                Text(activeProfile.trimmedFavoriteBlinds)
-                                    .font(.caption2.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                    )
-                            }
-                        }
+                        Text(activeProfile.isConfigured ? activeProfile.displayName : "设置个人档案")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
 
                         if !activeProfile.trimmedBio.isEmpty {
                             Text(activeProfile.trimmedBio)

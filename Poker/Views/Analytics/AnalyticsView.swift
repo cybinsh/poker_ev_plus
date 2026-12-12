@@ -27,7 +27,7 @@ struct AnalyticsView: View {
                     if sessions.isEmpty {
                         EmptyStateView(
                             title: "暂无统计数据",
-                            subtitle: "录入对局战绩后，这里将展示累计曲线、月度对比、胜率分析、地点与档位拆解。",
+                            subtitle: "录入对局战绩后，这里将展示累计曲线、月度对比、胜率分析与地点拆解。",
                             buttonTitle: "新增战绩",
                             action: onAddTap
                         )
@@ -46,7 +46,6 @@ struct AnalyticsView: View {
                             let metrics = PokerAnalyticsEngine.overviewMetrics(for: scopedRecords)
                             let monthlySummaries = PokerAnalyticsEngine.monthlySummaries(for: scopedRecords, ascending: false)
                             let locationSummaries = PokerAnalyticsEngine.locationSummaries(for: scopedRecords)
-                            let blindsSummaries = PokerAnalyticsEngine.blindsSummaries(for: scopedRecords)
 
                             overviewHeroCard(metrics: metrics)
                             CumulativeProfitChartCard(records: scopedRecords)
@@ -56,7 +55,6 @@ struct AnalyticsView: View {
                             MonthlyProfitChartCard(summaries: monthlySummaries)
                             MonthlySummaryTableCard(summaries: monthlySummaries, totalMetrics: metrics)
                             LocationBreakdownCard(summaries: locationSummaries)
-                            BlindsBreakdownCard(summaries: blindsSummaries)
                         }
                     }
                 }

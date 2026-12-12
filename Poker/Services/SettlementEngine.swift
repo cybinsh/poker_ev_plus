@@ -196,16 +196,15 @@ enum SettlementEngine {
     static func formatShareText(
         date: Date,
         location: String,
-        blinds: String,
+        blinds: String = "",
         players: [SettlementPlayerRecord],
         summary: SettlementSummary,
         transfers: [TransferInstruction]
     ) -> String {
         var lines: [String] = []
         let loc = location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "对局记录" : location
-        let headerSuffix = blinds.isEmpty ? "" : " · 档位 \(blinds)"
-        lines.append("📋 \(PokerFormatters.fullDate(date)) \(loc)\(headerSuffix) 对局结算单")
-        lines.append("总初始分：\(PokerFormatters.plainCurrency(summary.totalBuyIn)) ｜ 总结算分：\(PokerFormatters.plainCurrency(summary.totalCashOut))")
+        lines.append("📋 \(PokerFormatters.fullDate(date)) \(loc) 对局结算单")
+        lines.append("总买入：\(PokerFormatters.plainCurrency(summary.totalBuyIn)) ｜ 总带出：\(PokerFormatters.plainCurrency(summary.totalCashOut))")
 
         if summary.hasAdjustments {
             switch summary.discrepancyState {
