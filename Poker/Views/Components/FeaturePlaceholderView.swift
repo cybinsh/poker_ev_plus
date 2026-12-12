@@ -49,6 +49,7 @@ struct FeaturePlaceholderView: View {
         .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         #endif
     }
 }

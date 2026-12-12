@@ -92,12 +92,10 @@ struct ProfileView: View {
             }
             #if os(iOS)
             .listStyle(.insetGrouped)
+            .toolbar(.hidden, for: .navigationBar)
             #else
             .listStyle(.inset)
             #endif
-            .pokerPageNavigationBar(title: "我的") {
-                EmptyView()
-            }
         }
     }
 }

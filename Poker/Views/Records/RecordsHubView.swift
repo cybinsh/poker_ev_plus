@@ -47,18 +47,45 @@ struct RecordsHubView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             VStack(spacing: 0) {
-                Picker("战绩分类", selection: $segment) {
-                    ForEach(RecordsSegment.allCases) { item in
-                        Text(item.rawValue).tag(item)
+                VStack(spacing: 10) {
+                    Picker("战绩分类", selection: $segment) {
+                        ForEach(RecordsSegment.allCases) { item in
+                            Text(item.rawValue).tag(item)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .onChange(of: segment) { _, _ in
+                        PokerTheme.hapticSelection()
+                    }
+
+                    Button {
+                        PokerTheme.hapticImpact()
+                        if segment == .personal {
+                            onAddSessionTap()
+                        } else {
+                            onRequestNewSettlement()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                            Text(segment == .personal ? "新增历史战绩" : "新增多人对局")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.12))
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
                 .background(PokerTheme.groupedBackground)
-                .onChange(of: segment) { _, _ in
-                    PokerTheme.hapticSelection()
-                }
 
                 Group {
                     switch segment {
@@ -82,38 +109,9 @@ struct RecordsHubView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(PokerTheme.groupedBackground)
-            .pokerPageNavigationBar(title: "战绩") {
-                if segment == .personal {
-                    Menu {
-                        Picker("排序方式", selection: $historySortOption) {
-                            ForEach(HistorySortOption.allCases) { option in
-                                Text(option.rawValue).tag(option)
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down.circle")
-                    }
-                    .accessibilityLabel("排序")
-
-                    Button {
-                        PokerTheme.hapticImpact()
-                        onAddSessionTap()
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                    }
-                    .accessibilityLabel("新增战绩")
-                } else {
-                    Button {
-                        PokerTheme.hapticImpact()
-                        onRequestNewSettlement()
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                    }
-                    .accessibilityLabel("新建多人结算")
-                }
-            }
+            #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            #endif
             .navigationDestination(for: RecordsRoute.self) { route in
                 switch route {
                 case .session(let id):

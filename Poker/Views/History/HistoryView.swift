@@ -26,7 +26,6 @@ struct HistoryView: View {
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var searchText: String = ""
     @State private var outcomeFilter: OutcomeFilter = .all
     @State private var internalSortOption: HistorySortOption = .dateDescending
     @State private var sessionToDelete: PokerSession? = nil
@@ -44,22 +43,12 @@ struct HistoryView: View {
     }
 
     private var isFiltering: Bool {
-        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || outcomeFilter != .all
+        outcomeFilter != .all
     }
 
     private var filteredSessions: [PokerSession] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let matched = sessions.filter { session in
-            let record = session.record
-            guard outcomeFilter.matches(record.outcome) else { return false }
-
-            if !query.isEmpty {
-                let haystack = "\(record.location) \(record.blinds) \(record.notes) \(PokerFormatters.fullDate(record.date))".lowercased()
-                if !haystack.contains(query) { return false }
-            }
-
-            return true
+            outcomeFilter.matches(session.record.outcome)
         }
 
         switch activeSortOption {
@@ -128,8 +117,8 @@ struct HistoryView: View {
                 ScrollView {
                     EmptyStateView(
                         title: "暂无历史战绩",
-                        subtitle: "点击右上角 + 记下你的第一场对局记录。",
-                        buttonTitle: "新增战绩",
+                        subtitle: "点击上方按钮记下你的第一场对局记录。",
+                        buttonTitle: "新增历史战绩",
                         action: onAddTap
                     )
                     .padding(16)
@@ -139,7 +128,6 @@ struct HistoryView: View {
                 historyList
             }
         }
-        .searchable(text: $searchText, prompt: "搜索地点、对局档位或备注")
         .alert(
             "确认删除这条战绩？",
             isPresented: Binding(
@@ -325,7 +313,6 @@ struct HistoryView: View {
     }
 
     private func resetFilters() {
-        searchText = ""
         outcomeFilter = .all
     }
 }

@@ -55,6 +55,7 @@ struct CountdownTimerView: View {
         .navigationTitle("倒计时")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItem(placement: toolbarTrailingPlacement) {

@@ -68,6 +68,7 @@ struct SessionDetailView: View {
         .navigationTitle("战绩详情")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .toolbar {

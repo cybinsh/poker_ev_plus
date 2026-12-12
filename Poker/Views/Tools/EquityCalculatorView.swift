@@ -80,6 +80,7 @@ struct EquityCalculatorView: View {
         .navigationTitle("胜率计算")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         #endif
         .task(id: calculationKey) {
             let p1 = p1Cards

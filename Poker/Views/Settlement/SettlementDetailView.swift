@@ -66,6 +66,7 @@ struct SettlementDetailView: View {
         .navigationTitle("多人结算")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         #endif
         .toolbar {
