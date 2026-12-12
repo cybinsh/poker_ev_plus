@@ -230,15 +230,35 @@ struct ProfileView: View {
 
     private func preferencesSection(prefs: Bindable<AppPreferences>) -> some View {
         Section {
-            Picker("外观模式", selection: prefs.appearanceMode) {
-                ForEach(AppAppearanceMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+            HStack(spacing: 12) {
+                Text("外观模式")
+                Spacer(minLength: 8)
+                Picker("外观模式", selection: prefs.appearanceMode) {
+                    ForEach(AppAppearanceMode.allCases) { mode in
+                        Text(mode.shortTitle).tag(mode)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 176)
+                .onChange(of: preferences.appearanceMode) { _, _ in
+                    PokerTheme.hapticSelection()
                 }
             }
 
-            Picker("积分配色", selection: prefs.profitColorScheme) {
-                ForEach(ProfitColorScheme.allCases) { scheme in
-                    Text(scheme.title).tag(scheme)
+            HStack(spacing: 12) {
+                Text("积分配色")
+                Spacer(minLength: 8)
+                Picker("积分配色", selection: prefs.profitColorScheme) {
+                    ForEach(ProfitColorScheme.allCases) { scheme in
+                        Text(scheme.title).tag(scheme)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 176)
+                .onChange(of: preferences.profitColorScheme) { _, _ in
+                    PokerTheme.hapticSelection()
                 }
             }
         } header: {

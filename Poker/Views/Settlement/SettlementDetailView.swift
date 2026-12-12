@@ -6,6 +6,12 @@ import UIKit
 import AppKit
 #endif
 
+private enum InlinePlayerField: Hashable {
+    case name(UUID)
+    case buyIn(UUID)
+    case cashOut(UUID)
+}
+
 struct SettlementDetailView: View {
     let settlement: GameSettlement
     let sessions: [PokerSession]
@@ -20,26 +26,12 @@ struct SettlementDetailView: View {
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
 
+    @FocusState private var focusedField: InlinePlayerField?
     @State private var showEditTableSheet: Bool = false
-    @State private var showAddPlayerSheet: Bool = false
-    @State private var editingPlayer: SettlementPlayer? = nil
     @State private var showBalancePreview: Bool = false
     @State private var showDeleteTableAlert: Bool = false
-    @State private var quickPlayerName: String = ""
     @State private var copiedFeedback: Bool = false
     @State private var syncFeedback: String? = nil
-
-    private var suggestedPlayerNamesForTable: [String] {
-        let currentNames = Set(settlement.players.map(\.name))
-        var ordered: [String] = []
-        for candidate in lastGamePlayerCandidates where !currentNames.contains(candidate.name) {
-            ordered.append(candidate.name)
-        }
-        for candidate in otherHistoricalPlayerCandidates where !currentNames.contains(candidate.name) {
-            ordered.append(candidate.name)
-        }
-        return ordered
-    }
 
     var body: some View {
         let records = settlement.playerRecords
@@ -48,8 +40,8 @@ struct SettlementDetailView: View {
 
         ScrollView {
             LazyVStack(spacing: 16) {
-                reconciliationHeroCard(summary: summary)
                 playersCard()
+                reconciliationHeroCard(summary: summary)
 
                 if summary.isSettled && !transfers.isEmpty {
                     transfersCard(records: records, summary: summary, transfers: transfers)
@@ -62,6 +54,7 @@ struct SettlementDetailView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(PokerTheme.groupedBackground)
         .navigationTitle("多人结算")
         #if os(iOS)
@@ -92,6 +85,16 @@ struct SettlementDetailView: View {
                 }
                 .accessibilityLabel("删除本局结算")
             }
+
+            #if os(iOS)
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") {
+                    focusedField = nil
+                }
+                .fontWeight(.semibold)
+            }
+            #endif
         }
         .sheet(isPresented: $showEditTableSheet) {
             NewSettlementSheet(
@@ -108,30 +111,6 @@ struct SettlementDetailView: View {
                 settlement.durationHours = durationHours
                 onSaveAndPersist(settlement)
             }
-        }
-        .sheet(isPresented: $showAddPlayerSheet) {
-            SettlementPlayerEditorSheet(
-                player: nil,
-                defaultBuyIn: settlement.defaultBuyIn,
-                suggestedNames: suggestedPlayerNamesForTable,
-                onSave: { name, buyIn, cashOut, isMe in
-                    addPlayer(name: name, buyIn: buyIn, cashOut: cashOut, isMe: isMe)
-                },
-                onDelete: nil
-            )
-        }
-        .sheet(item: $editingPlayer) { player in
-            SettlementPlayerEditorSheet(
-                player: player,
-                defaultBuyIn: settlement.defaultBuyIn,
-                suggestedNames: suggestedPlayerNamesForTable,
-                onSave: { name, buyIn, cashOut, isMe in
-                    updatePlayer(player, name: name, buyIn: buyIn, cashOut: cashOut, isMe: isMe)
-                },
-                onDelete: {
-                    deletePlayer(player)
-                }
-            )
         }
         .sheet(isPresented: $showBalancePreview) {
             let result = SettlementEngine.proposeProportionalBalance(for: settlement.playerRecords)
@@ -157,7 +136,101 @@ struct SettlementDetailView: View {
         #endif
     }
 
-    // MARK: - Reconciliation Hero Card
+    // MARK: - 1. Players Inline Table Card (Top)
+
+    private func playersCard() -> some View {
+        let sorted = settlement.sortedPlayers
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
+                Text("全员积分")
+                    .font(.headline)
+
+                Spacer()
+
+                Text("\(sorted.count) 人")
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            if sorted.isEmpty {
+                Text("点击下方「新增玩家」添加第一行，直接输入名称、买入与带出。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 18)
+            } else {
+                // Column Headers
+                HStack(spacing: 6) {
+                    Text("名称")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("买入")
+                        .frame(width: 72, alignment: .trailing)
+                    Text("带出")
+                        .frame(width: 72, alignment: .trailing)
+                    Text("净分")
+                        .frame(width: 58, alignment: .trailing)
+                    Color.clear
+                        .frame(width: 24, height: 1)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(sorted.enumerated()), id: \.element.id) { index, player in
+                        InlineSettlementPlayerRow(
+                            player: player,
+                            profitColorScheme: preferences.profitColorScheme,
+                            focusedField: $focusedField,
+                            onChangeName: { newName in
+                                updatePlayerName(player, to: newName)
+                            },
+                            onChangeBuyIn: { newBuyIn in
+                                updatePlayerBuyIn(player, to: newBuyIn)
+                            },
+                            onChangeCashOut: { newCashOut in
+                                updatePlayerCashOut(player, to: newCashOut)
+                            },
+                            onDelete: {
+                                deletePlayer(player)
+                            }
+                        )
+                        .padding(.vertical, 6)
+
+                        if index < sorted.count - 1 {
+                            Divider()
+                                .opacity(0.5)
+                        }
+                    }
+                }
+            }
+
+            Button {
+                appendNewPlayerRow()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                    Text("新增玩家")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.11))
+                )
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        .pokerCard(padding: 16)
+    }
+
+    // MARK: - 2. Reconciliation Hero Card
 
     private func reconciliationHeroCard(summary: SettlementSummary) -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -198,7 +271,7 @@ struct SettlementDetailView: View {
 
             HStack(spacing: 0) {
                 summaryColumn(
-                    title: "总初始分",
+                    title: "总买入",
                     value: PokerFormatters.plainCurrency(summary.totalBuyIn),
                     color: .primary
                 )
@@ -206,7 +279,7 @@ struct SettlementDetailView: View {
                 Divider().frame(height: 32)
 
                 summaryColumn(
-                    title: "总结算分",
+                    title: "总带出",
                     value: PokerFormatters.plainCurrency(summary.totalCashOut),
                     color: .primary
                 )
@@ -283,7 +356,7 @@ struct SettlementDetailView: View {
             HStack(spacing: 8) {
                 Image(systemName: "person.badge.plus")
                     .foregroundStyle(.secondary)
-                Text("在下方添加本场玩家并记录初始分与结算分")
+                Text("在上方添加玩家并填写买入与带出")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -332,7 +405,7 @@ struct SettlementDetailView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
-                        Text("总结算分比总初始分多出 \(PokerFormatters.plainCurrency(amount))（分差缺口），可由正收益玩家按比例平摊。")
+                        Text("总带出比总买入多出 \(PokerFormatters.plainCurrency(amount))（分差缺口），可由正收益玩家按比例平摊。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -353,7 +426,7 @@ struct SettlementDetailView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
                             .foregroundStyle(.blue)
-                        Text("总初始分比总结算分多出 \(PokerFormatters.plainCurrency(amount))（分差盈余），可按比例分给负收益玩家。")
+                        Text("总买入比总带出多出 \(PokerFormatters.plainCurrency(amount))（分差盈余），可按比例分给负收益玩家。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -376,189 +449,7 @@ struct SettlementDetailView: View {
         }
     }
 
-    // MARK: - Players Card
-
-    private func playersCard() -> some View {
-        let sorted = settlement.sortedPlayers
-
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("全员积分")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    showAddPlayerSheet = true
-                } label: {
-                    Label("详细添加", systemImage: "person.badge.plus")
-                        .font(.caption.weight(.semibold))
-                }
-            }
-
-            HStack(spacing: 8) {
-                TextField("输入玩家名（默认起/终 \(PokerFormatters.plainCurrency(settlement.defaultBuyIn))）", text: $quickPlayerName)
-                    .font(.subheadline)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(PokerTheme.tertiaryBackground)
-                    )
-                    .onSubmit {
-                        quickAddPlayer()
-                    }
-
-                Button("添加") {
-                    quickAddPlayer()
-                }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderedProminent)
-                .disabled(quickPlayerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-
-            if !suggestedPlayerNamesForTable.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(suggestedPlayerNamesForTable.prefix(10), id: \.self) { candidate in
-                            Button {
-                                let matchedIsMe = (lastGamePlayerCandidates + otherHistoricalPlayerCandidates)
-                                    .first(where: { $0.name == candidate })?.isMe ?? false
-                                let assignMe = matchedIsMe && !settlement.players.contains(where: \.isMe)
-                                addPlayer(
-                                    name: candidate,
-                                    buyIn: settlement.defaultBuyIn,
-                                    cashOut: settlement.defaultBuyIn,
-                                    isMe: assignMe
-                                )
-                                PokerTheme.hapticImpact()
-                            } label: {
-                                Label(candidate, systemImage: "plus")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(PokerTheme.tertiaryBackground)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-
-            if sorted.isEmpty {
-                Text("还没有添加玩家，输入姓名或点击上方「详细添加」开始计分。")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 20)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(sorted.enumerated()), id: \.element.id) { index, player in
-                        playerRow(player: player)
-                            .padding(.vertical, 10)
-
-                        if index < sorted.count - 1 {
-                            Divider()
-                                .padding(.leading, 14)
-                        }
-                    }
-                }
-            }
-        }
-        .pokerCard()
-    }
-
-    private func playerRow(player: SettlementPlayer) -> some View {
-        let record = player.record
-        let color = PokerTheme.profitColor(
-            for: record.finalNet,
-            scheme: preferences.profitColorScheme,
-            colorScheme: colorScheme
-        )
-
-        return HStack(spacing: 10) {
-            Button {
-                editingPlayer = player
-            } label: {
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(color)
-                        .frame(width: 3.5, height: 38)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(player.name)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-
-                            if player.isMe {
-                                Text("我")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(Color.accentColor)
-                                    )
-                            }
-                        }
-
-                        Text("初 \(PokerFormatters.plainCurrency(player.buyIn)) · 结 \(PokerFormatters.plainCurrency(player.cashOut))")
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                PokerTheme.hapticImpact()
-                player.buyIn += settlement.defaultBuyIn
-                settlement.clearAdjustments()
-                onSaveAndPersist(settlement)
-            } label: {
-                Text("+1份")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                editingPlayer = player
-            } label: {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(PokerFormatters.signedCurrency(record.finalNet))
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(color)
-
-                    if record.hasAdjustment {
-                        Text("原\(PokerFormatters.signedCurrency(record.rawNet)) 配\(PokerFormatters.signedCurrency(record.adjustment))")
-                            .font(.system(size: 10, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(minWidth: 74, alignment: .trailing)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    // MARK: - Transfers & Share Card
+    // MARK: - 3. Transfers & Share Card
 
     private func transfersCard(
         records: [SettlementPlayerRecord],
@@ -609,12 +500,12 @@ struct SettlementDetailView: View {
             VStack(spacing: 0) {
                 ForEach(Array(transfers.enumerated()), id: \.element.id) { index, transfer in
                     HStack(spacing: 8) {
-                        Text(transfer.fromName)
+                        Text(transfer.fromName.isEmpty ? "未命名玩家" : transfer.fromName)
                             .font(.subheadline.weight(.semibold))
                         Image(systemName: "arrow.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Text(transfer.toName)
+                        Text(transfer.toName.isEmpty ? "未命名玩家" : transfer.toName)
                             .font(.subheadline.weight(.semibold))
                         Spacer()
                         Text(PokerFormatters.plainCurrency(transfer.amount))
@@ -633,7 +524,7 @@ struct SettlementDetailView: View {
         .pokerCard()
     }
 
-    // MARK: - Sync My Session Card
+    // MARK: - 4. Sync My Session Card
 
     private func syncMySessionCard(
         mePlayer: SettlementPlayer,
@@ -653,7 +544,7 @@ struct SettlementDetailView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("同步到我的个人战绩")
                         .font(.headline)
-                    Text("「\(mePlayer.name)」起 \(PokerFormatters.plainCurrency(mePlayer.buyIn)) · 终 \(PokerFormatters.plainCurrency(mePlayer.cashOut)) · 最终 \(PokerFormatters.signedCurrency(record.finalNet))")
+                    Text("「\(mePlayer.name.isEmpty ? "我" : mePlayer.name)」买 \(PokerFormatters.plainCurrency(mePlayer.buyIn)) · 带 \(PokerFormatters.plainCurrency(mePlayer.cashOut)) · 最终 \(PokerFormatters.signedCurrency(record.finalNet))")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -691,74 +582,58 @@ struct SettlementDetailView: View {
 
     // MARK: - Mutations
 
-    private func quickAddPlayer() {
-        let trimmed = quickPlayerName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        addPlayer(
-            name: trimmed,
+    private func appendNewPlayerRow() {
+        let nextOrder = (settlement.players.map(\.orderIndex).max() ?? -1) + 1
+        let newPlayer = SettlementPlayer(
+            name: "",
             buyIn: settlement.defaultBuyIn,
             cashOut: settlement.defaultBuyIn,
-            isMe: trimmed == "我" && !settlement.players.contains(where: \.isMe)
-        )
-        quickPlayerName = ""
-        PokerTheme.hapticImpact()
-    }
-
-    private func addPlayer(
-        name: String,
-        buyIn: Double,
-        cashOut: Double,
-        isMe: Bool
-    ) {
-        if isMe {
-            for existing in settlement.players {
-                existing.isMe = false
-            }
-        }
-        let nextOrder = (settlement.players.map(\.orderIndex).max() ?? -1) + 1
-        let player = SettlementPlayer(
-            name: name,
-            buyIn: buyIn,
-            cashOut: cashOut,
             adjustment: 0,
-            isMe: isMe,
+            isMe: false,
             orderIndex: nextOrder
         )
-        player.settlement = settlement
-        settlement.players.append(player)
+        newPlayer.settlement = settlement
+        settlement.players.append(newPlayer)
         settlement.clearAdjustments()
-        modelContext.insert(player)
+        modelContext.insert(newPlayer)
+        onSaveAndPersist(settlement)
+        PokerTheme.hapticImpact()
+        DispatchQueue.main.async {
+            focusedField = .name(newPlayer.id)
+        }
+    }
+
+    private func updatePlayerName(_ player: SettlementPlayer, to newName: String) {
+        guard player.name != newName else { return }
+        player.name = newName
         onSaveAndPersist(settlement)
     }
 
-    private func updatePlayer(
-        _ player: SettlementPlayer,
-        name: String,
-        buyIn: Double,
-        cashOut: Double,
-        isMe: Bool
-    ) {
-        let numbersChanged = abs(player.buyIn - buyIn) > 0.0001 || abs(player.cashOut - cashOut) > 0.0001
-        if isMe {
-            for existing in settlement.players where existing.id != player.id {
-                existing.isMe = false
-            }
-        }
-        player.name = name
-        player.buyIn = buyIn
-        player.cashOut = cashOut
-        player.isMe = isMe
-        if numbersChanged {
-            settlement.clearAdjustments()
-        }
+    private func updatePlayerBuyIn(_ player: SettlementPlayer, to newBuyIn: Double) {
+        let sanitized = max(newBuyIn, 0)
+        guard abs(player.buyIn - sanitized) > 0.0001 else { return }
+        player.buyIn = sanitized
+        settlement.clearAdjustments()
+        onSaveAndPersist(settlement)
+    }
+
+    private func updatePlayerCashOut(_ player: SettlementPlayer, to newCashOut: Double) {
+        let sanitized = max(newCashOut, 0)
+        guard abs(player.cashOut - sanitized) > 0.0001 else { return }
+        player.cashOut = sanitized
+        settlement.clearAdjustments()
         onSaveAndPersist(settlement)
     }
 
     private func deletePlayer(_ player: SettlementPlayer) {
+        if case .name(let id) = focusedField, id == player.id { focusedField = nil }
+        if case .buyIn(let id) = focusedField, id == player.id { focusedField = nil }
+        if case .cashOut(let id) = focusedField, id == player.id { focusedField = nil }
         settlement.players.removeAll { $0.id == player.id }
         settlement.clearAdjustments()
         modelContext.delete(player)
         onSaveAndPersist(settlement)
+        PokerTheme.hapticSelection()
     }
 
     private func applyProposal(_ proposal: BalanceProposal) {
@@ -828,5 +703,168 @@ struct SettlementDetailView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #endif
+    }
+}
+
+// MARK: - Inline Editable Player Row
+
+private struct InlineSettlementPlayerRow: View {
+    let player: SettlementPlayer
+    let profitColorScheme: ProfitColorScheme
+    var focusedField: FocusState<InlinePlayerField?>.Binding
+    let onChangeName: (String) -> Void
+    let onChangeBuyIn: (Double) -> Void
+    let onChangeCashOut: (Double) -> Void
+    let onDelete: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var nameText: String = ""
+    @State private var buyInText: String = ""
+    @State private var cashOutText: String = ""
+    @State private var didInitialize: Bool = false
+
+    private var netColor: Color {
+        PokerTheme.profitColor(
+            for: player.record.finalNet,
+            scheme: profitColorScheme,
+            colorScheme: colorScheme
+        )
+    }
+
+    var body: some View {
+        let record = player.record
+
+        HStack(spacing: 6) {
+            TextField("玩家名", text: $nameText)
+                .font(.subheadline.weight(.medium))
+                .focused(focusedField, equals: .name(player.id))
+                .submitLabel(.done)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity)
+                .background(fieldBackground(isFocused: focusedField.wrappedValue == .name(player.id)))
+                .onChange(of: nameText) { _, newValue in
+                    guard didInitialize else { return }
+                    onChangeName(newValue)
+                }
+
+            TextField("0", text: $buyInText)
+                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+                .focused(focusedField, equals: .buyIn(player.id))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 7)
+                .frame(width: 72)
+                .background(fieldBackground(isFocused: focusedField.wrappedValue == .buyIn(player.id)))
+                .onChange(of: buyInText) { _, newValue in
+                    guard didInitialize else { return }
+                    onChangeBuyIn(Self.parseAmount(newValue))
+                }
+
+            TextField("0", text: $cashOutText)
+                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+                .focused(focusedField, equals: .cashOut(player.id))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 7)
+                .frame(width: 72)
+                .background(fieldBackground(isFocused: focusedField.wrappedValue == .cashOut(player.id)))
+                .onChange(of: cashOutText) { _, newValue in
+                    guard didInitialize else { return }
+                    onChangeCashOut(Self.parseAmount(newValue))
+                }
+
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(PokerFormatters.signedCurrency(record.finalNet))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(netColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                if record.hasAdjustment {
+                    Text("配\(PokerFormatters.signedCurrency(record.adjustment))")
+                        .font(.system(size: 9, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 58, alignment: .trailing)
+
+            Button {
+                onDelete()
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.secondary.opacity(0.65))
+                    .frame(width: 24, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("删除玩家")
+        }
+        .onAppear {
+            guard !didInitialize else { return }
+            nameText = player.name
+            buyInText = Self.formatEditableAmount(player.buyIn)
+            cashOutText = Self.formatEditableAmount(player.cashOut)
+            didInitialize = true
+        }
+        .onChange(of: player.name) { _, newValue in
+            if focusedField.wrappedValue != .name(player.id), nameText != newValue {
+                nameText = newValue
+            }
+        }
+        .onChange(of: player.buyIn) { _, newValue in
+            if focusedField.wrappedValue != .buyIn(player.id) {
+                buyInText = Self.formatEditableAmount(newValue)
+            }
+        }
+        .onChange(of: player.cashOut) { _, newValue in
+            if focusedField.wrappedValue != .cashOut(player.id) {
+                cashOutText = Self.formatEditableAmount(newValue)
+            }
+        }
+        .onChange(of: focusedField.wrappedValue) { oldFocus, newFocus in
+            if oldFocus == .buyIn(player.id) && newFocus != .buyIn(player.id) {
+                buyInText = Self.formatEditableAmount(player.buyIn)
+            }
+            if oldFocus == .cashOut(player.id) && newFocus != .cashOut(player.id) {
+                cashOutText = Self.formatEditableAmount(player.cashOut)
+            }
+        }
+    }
+
+    private func fieldBackground(isFocused: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(PokerTheme.tertiaryBackground)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isFocused ? Color.accentColor.opacity(0.75) : Color.clear, lineWidth: 1)
+            )
+    }
+
+    private static func parseAmount(_ text: String) -> Double {
+        let cleaned = text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: "")
+        guard let value = Double(cleaned), value.isFinite else { return 0 }
+        return max(value, 0)
+    }
+
+    private static func formatEditableAmount(_ value: Double) -> String {
+        if abs(value.rounded() - value) < 0.001 {
+            return "\(Int(value.rounded()))"
+        }
+        return String(format: "%.1f", value)
     }
 }

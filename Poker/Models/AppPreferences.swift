@@ -20,6 +20,14 @@ enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .system: return "系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .system: return nil

@@ -26,7 +26,6 @@ struct HistoryView: View {
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var outcomeFilter: OutcomeFilter = .all
     @State private var internalSortOption: HistorySortOption = .dateDescending
     @State private var sessionToDelete: PokerSession? = nil
 
@@ -42,25 +41,17 @@ struct HistoryView: View {
         sessions.map(\.record)
     }
 
-    private var isFiltering: Bool {
-        outcomeFilter != .all
-    }
-
-    private var filteredSessions: [PokerSession] {
-        let matched = sessions.filter { session in
-            outcomeFilter.matches(session.record.outcome)
-        }
-
+    private var sortedSessions: [PokerSession] {
         switch activeSortOption {
         case .dateDescending:
-            return matched.sorted { !SessionRecord.chronologicalComparator($0.record, $1.record) }
+            return sessions.sorted { !SessionRecord.chronologicalComparator($0.record, $1.record) }
         case .profitDescending:
-            return matched.sorted {
+            return sessions.sorted {
                 if $0.netProfit != $1.netProfit { return $0.netProfit > $1.netProfit }
                 return !SessionRecord.chronologicalComparator($0.record, $1.record)
             }
         case .profitAscending:
-            return matched.sorted {
+            return sessions.sorted {
                 if $0.netProfit != $1.netProfit { return $0.netProfit < $1.netProfit }
                 return !SessionRecord.chronologicalComparator($0.record, $1.record)
             }
@@ -68,16 +59,12 @@ struct HistoryView: View {
     }
 
     private var groupedByMonth: [(monthKey: String, sessions: [PokerSession], totalProfit: Double)] {
-        let grouped = Dictionary(grouping: filteredSessions) { $0.record.monthKey }
+        let grouped = Dictionary(grouping: sortedSessions) { $0.record.monthKey }
         return grouped.keys.sorted(by: >).map { key in
             let items = grouped[key] ?? []
             let total = items.reduce(0) { $0 + $1.netProfit }
             return (monthKey: key, sessions: items, totalProfit: total)
         }
-    }
-
-    private var filteredMetrics: OverviewMetrics {
-        PokerAnalyticsEngine.overviewMetrics(for: filteredSessions.map(\.record))
     }
 
     var body: some View {
@@ -121,7 +108,9 @@ struct HistoryView: View {
                         buttonTitle: "新增历史战绩",
                         action: onAddTap
                     )
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 20)
                 }
                 .background(PokerTheme.groupedBackground)
             } else {
@@ -151,33 +140,7 @@ struct HistoryView: View {
 
     private var historyList: some View {
         List {
-            Section {
-                filterBar
-                    .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-
-                if isFiltering {
-                    filteredSummaryBanner
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 2, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-
-            if filteredSessions.isEmpty {
-                Section {
-                    EmptyStateView(
-                        title: "没有匹配的战绩",
-                        subtitle: "试试调整筛选条件或清空搜索关键字。",
-                        buttonTitle: "重置筛选",
-                        action: resetFilters
-                    )
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-            } else if activeSortOption == .dateDescending {
+            if activeSortOption == .dateDescending {
                 ForEach(groupedByMonth, id: \.monthKey) { group in
                     Section {
                         ForEach(group.sessions) { session in
@@ -203,11 +166,11 @@ struct HistoryView: View {
                 }
             } else {
                 Section {
-                    ForEach(filteredSessions) { session in
+                    ForEach(sortedSessions) { session in
                         sessionNavigationRow(session)
                     }
                 } header: {
-                    Text("\(activeSortOption.rawValue) · 共 \(filteredSessions.count) 场")
+                    Text("\(activeSortOption.rawValue) · 共 \(sortedSessions.count) 场")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .textCase(nil)
@@ -257,63 +220,5 @@ struct HistoryView: View {
             }
             .tint(.blue)
         }
-    }
-
-    private var filterBar: some View {
-        HStack(spacing: 8) {
-            ForEach(OutcomeFilter.allCases) { filter in
-                FilterChipView(
-                    title: filter.rawValue,
-                    isSelected: outcomeFilter == filter
-                ) {
-                    outcomeFilter = filter
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var filteredSummaryBanner: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("筛选 \(filteredMetrics.totalSessions) 场")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    Text(PokerFormatters.signedCurrency(filteredMetrics.totalProfit))
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(PokerTheme.profitColor(
-                            for: filteredMetrics.totalProfit,
-                            scheme: preferences.profitColorScheme,
-                            colorScheme: colorScheme
-                        ))
-                }
-
-                Text("胜率 \(PokerFormatters.winRate(filteredMetrics.winRate)) · 时均 \(PokerFormatters.signedHourly(filteredMetrics.hourlyRate))")
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Button("重置") {
-                PokerTheme.hapticSelection()
-                resetFilters()
-            }
-            .font(.caption.weight(.semibold))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(PokerTheme.cardBackground)
-        )
-    }
-
-    private func resetFilters() {
-        outcomeFilter = .all
     }
 }
