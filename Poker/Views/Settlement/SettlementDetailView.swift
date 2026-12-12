@@ -228,10 +228,11 @@ struct SettlementDetailView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.caption2)
                         .foregroundStyle(.green)
-                    Text("已结束 · \(Self.formatOneDecimalHours(settlement.durationHours))h")
+                    Text("开局 \(Self.formatTime(settlement.createdAt)) · 已结束 \(Self.formatOneDecimalHours(settlement.durationHours))h")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 .accessibilityLabel("对局已结束，时长 \(Self.formatOneDecimalHours(settlement.durationHours)) 小时，结束于 \(Self.formatTime(endedAt))")
             } else {
@@ -240,10 +241,11 @@ struct SettlementDetailView: View {
                         Circle()
                             .fill(Color.green)
                             .frame(width: 6, height: 6)
-                        Text("进行中 · \(Self.formatLiveElapsed(from: settlement.createdAt, to: context.date))")
+                        Text("开局 \(Self.formatTime(settlement.createdAt)) · \(Self.formatLiveElapsed(from: settlement.createdAt, to: context.date))")
                             .font(.caption.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
             }
@@ -280,42 +282,6 @@ struct SettlementDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-
-                HStack(spacing: 6) {
-                    Image(systemName: "clock")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Text("开局 \(Self.formatTime(settlement.createdAt))")
-                        .font(.caption.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-
-                    Text("·")
-                        .foregroundStyle(.secondary)
-
-                    if let endedAt = settlement.endedAt {
-                        Text("结束 \(Self.formatTime(endedAt)) · 共 \(Self.formatOneDecimalHours(settlement.durationHours)) 小时")
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                    } else {
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            Text("牌桌已进行 \(Self.formatLiveElapsed(from: settlement.createdAt, to: context.date))")
-                                .font(.caption.weight(.medium))
-                                .monospacedDigit()
-                                .foregroundStyle(.primary)
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(PokerTheme.tertiaryBackground.opacity(0.75))
-                )
 
                 Divider()
                     .opacity(0.5)
