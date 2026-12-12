@@ -1,5 +1,10 @@
 import SwiftUI
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct ProfileView: View {
     let sessions: [PokerSession]
@@ -7,15 +12,13 @@ struct ProfileView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
     @Environment(AppLockManager.self) private var appLock
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showResetConfirmation: Bool = false
     @State private var exportFileURL: URL? = nil
     @State private var statusBanner: String? = nil
     @State private var passcodeSheetMode: PasscodeSheetMode? = nil
 
-    private let durationOptions: [Double] = [2, 3, 4, 5, 6]
-    private let blindOptions: [String] = ["1/2", "2/4", "2/5", "5/10"]
+    private let contactEmail = "cybinsh@126.com"
 
     var body: some View {
         @Bindable var prefs = preferences
@@ -23,7 +26,7 @@ struct ProfileView: View {
 
         NavigationStack {
             List {
-                accountAndMembershipSection
+                accountSection
                 securitySection(lock: $lock)
                 preferencesSection(prefs: $prefs)
                 dataManagementSection
@@ -66,9 +69,9 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 1. 账号与会员
+    // MARK: - 1. 账号
 
-    private var accountAndMembershipSection: some View {
+    private var accountSection: some View {
         Section {
             NavigationLink {
                 FeaturePlaceholderView(
@@ -101,30 +104,8 @@ struct ProfileView: View {
                 }
                 .padding(.vertical, 6)
             }
-
-            NavigationLink {
-                FeaturePlaceholderView(
-                    title: "升级 Pro 会员",
-                    subtitle: "解锁高级胜率模拟、更多实用工具与专属统计。",
-                    systemImage: "crown.fill",
-                    tint: .orange
-                )
-            } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("升级 Pro 会员")
-                            .foregroundStyle(.primary)
-                        Text("解锁高级统计与实用工具")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } icon: {
-                    Image(systemName: "crown.fill")
-                        .foregroundStyle(.orange)
-                }
-            }
         } header: {
-            Text("账号与会员")
+            Text("账号")
         }
     }
 
@@ -194,46 +175,6 @@ struct ProfileView: View {
                     Text(scheme.title).tag(scheme)
                 }
             }
-
-            HStack {
-                Text("配色预览")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                HStack(spacing: 10) {
-                    previewBadge(
-                        text: "+1,520",
-                        color: PokerTheme.positiveColor(
-                            scheme: preferences.profitColorScheme,
-                            colorScheme: colorScheme
-                        )
-                    )
-                    previewBadge(
-                        text: "-1,000",
-                        color: PokerTheme.negativeColor(
-                            scheme: preferences.profitColorScheme,
-                            colorScheme: colorScheme
-                        )
-                    )
-                }
-            }
-
-            Picker("默认录入模式", selection: prefs.defaultEntryMode) {
-                ForEach(EntryMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-
-            Picker("默认时长", selection: prefs.defaultDurationHours) {
-                ForEach(durationOptions, id: \.self) { hours in
-                    Text(PokerFormatters.hours(hours)).tag(hours)
-                }
-            }
-
-            Picker("默认对局档位", selection: prefs.defaultBlinds) {
-                ForEach(blindOptions, id: \.self) { blind in
-                    Text(blind).tag(blind)
-                }
-            }
         } header: {
             Text("偏好设置")
         }
@@ -278,25 +219,15 @@ struct ProfileView: View {
     private var supportSection: some View {
         Section {
             NavigationLink {
-                FeaturePlaceholderView(
-                    title: "联系我们",
-                    subtitle: "遇到问题或有新功能想法，欢迎随时向我们反馈。",
-                    systemImage: "envelope.fill",
-                    tint: .blue
-                )
+                ContactUsView(email: contactEmail)
             } label: {
-                Label("联系我们", systemImage: "envelope")
-            }
-
-            NavigationLink {
-                FeaturePlaceholderView(
-                    title: "给 App 评分",
-                    subtitle: "喜欢德州记的话，欢迎在 App Store 给我们留下好评。",
-                    systemImage: "star.fill",
-                    tint: .orange
-                )
-            } label: {
-                Label("给 App 评分", systemImage: "star")
+                HStack {
+                    Label("联系我们", systemImage: "envelope")
+                    Spacer()
+                    Text(contactEmail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
         } header: {
             Text("支持与反馈")
@@ -305,20 +236,98 @@ struct ProfileView: View {
 
     // MARK: - Helpers
 
-    private func previewBadge(text: String, color: Color) -> some View {
-        Text(text)
-            .font(.system(.caption, design: .rounded, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(color.opacity(0.14))
-            )
-    }
-
     private func prepareCSVExport() {
         exportFileURL = try? CSVExporter.writeTemporaryCSV(from: sessions.map(\.record))
+    }
+}
+
+private struct ContactUsView: View {
+    let email: String
+
+    @Environment(\.openURL) private var openURL
+    @State private var didCopyEmail: Bool = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                VStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(Color.blue.opacity(0.14))
+                            .frame(width: 68, height: 68)
+
+                        Image(systemName: "envelope.fill")
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(.blue)
+                    }
+
+                    Text("联系我们")
+                        .font(.title3.weight(.bold))
+
+                    Text("遇到问题或有新功能建议，欢迎通过以下邮箱联系我：")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    Text(email)
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(PokerTheme.tertiaryBackground)
+                        )
+                }
+                .frame(maxWidth: .infinity)
+                .pokerCard(padding: 22)
+
+                VStack(spacing: 10) {
+                    Button {
+                        copyEmail()
+                    } label: {
+                        Label(didCopyEmail ? "已复制邮箱地址" : "复制邮箱地址", systemImage: didCopyEmail ? "checkmark" : "doc.on.doc")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    if let mailURL = URL(string: "mailto:\(email)") {
+                        Button {
+                            openURL(mailURL)
+                        } label: {
+                            Label("打开邮件发送反馈", systemImage: "paperplane")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(PokerTheme.groupedBackground)
+        .navigationTitle("联系我们")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private func copyEmail() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = email
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(email, forType: .string)
+        #endif
+        PokerTheme.hapticImpact()
+        didCopyEmail = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            didCopyEmail = false
+        }
     }
 }

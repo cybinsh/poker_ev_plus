@@ -221,7 +221,28 @@ struct PasscodeSetupSheet: View {
                     onBiometrics: {}
                 )
 
-                Spacer(minLength: 16)
+                if mode != .disable {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.top, 1)
+
+                        Text("特殊密码提示：锁屏时输入 1234 可进入「空数据隐私模式」，不展示且不影响真实记录，因此 1234 不可设为常规开屏密码。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(PokerTheme.cardBackground)
+                    )
+                }
+
+                Spacer(minLength: 12)
             }
             .padding(.horizontal, 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
