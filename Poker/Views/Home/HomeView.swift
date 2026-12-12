@@ -105,12 +105,16 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(toolItems) { item in
                     NavigationLink {
-                        FeaturePlaceholderView(
-                            title: item.title,
-                            subtitle: item.subtitle,
-                            systemImage: item.systemImage,
-                            tint: item.tint
-                        )
+                        if item.id == "equity" {
+                            EquityCalculatorView()
+                        } else {
+                            FeaturePlaceholderView(
+                                title: item.title,
+                                subtitle: item.subtitle,
+                                systemImage: item.systemImage,
+                                tint: item.tint
+                            )
+                        }
                     } label: {
                         VStack(spacing: 12) {
                             ZStack {
